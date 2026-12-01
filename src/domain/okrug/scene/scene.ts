@@ -9,12 +9,16 @@ import { legendCounts, paintOf, templateOf } from "@/domain/okrug/bands";
 import type { OkrugPayload } from "@/domain/presets/schema";
 import { contrast } from "@/domain/shared/color";
 import {
+  applyFit,
   EMU_PER_PT,
+  fitToSlot,
   officeHexagonFromEmu,
   polygonPath,
 } from "@/domain/shared/geometry";
 import {
   drawSlideChrome,
+  HEX_FIT_SLOT_OPEN,
+  HEX_FIT_SLOT_WITH_SUMMARY,
   resolveChrome,
   slideChromeFlags,
   summaryFor,
@@ -24,6 +28,30 @@ import type { Shape } from "@/domain/shared/types";
 
 /** Единая геометрия сот региона — как на слайде 1; легенда остаётся по номеру слайда. */
 const OKRUG_MAP_LAYOUT_SLIDE: OkrugSlideNo = 1;
+
+function honeycombFit(showSummary: boolean) {
+  const boxes = OKRUG_ORGS.map((org) => orgHex(org.id, OKRUG_MAP_LAYOUT_SLIDE));
+  const minX = Math.min(...boxes.map((box) => box.x));
+  const minY = Math.min(...boxes.map((box) => box.y));
+  const maxX = Math.max(...boxes.map((box) => box.x + box.w));
+  const maxY = Math.max(...boxes.map((box) => box.y + box.h));
+  const slot = showSummary ? HEX_FIT_SLOT_WITH_SUMMARY : HEX_FIT_SLOT_OPEN;
+  const transform = fitToSlot(
+    { x: minX, y: minY, w: maxX - minX, h: maxY - minY },
+    slot,
+    { maxScale: 1 },
+  );
+  if (
+    transform.scale === 1 &&
+    minX >= slot.x &&
+    minY >= slot.y &&
+    maxX <= slot.x + slot.w &&
+    maxY <= slot.y + slot.h
+  ) {
+    return { scale: 1, dx: 0, dy: 0 };
+  }
+  return transform;
+}
 
 function legendLabelX(
   slotX: number,
@@ -61,6 +89,8 @@ export function okrugScene(
 ): { shapes: Shape[]; width: number; height: number } {
   const template = templateOf(payload);
   const legendSlide = template.slide as OkrugSlideNo;
+  const chrome = slideChromeFlags(payload.templateId);
+  const hexFit = honeycombFit(chrome.summary);
   const shapes: Shape[] = [
     {
       d: `M0,0L${OKRUG_SLIDE_SIZE.width},0L${OKRUG_SLIDE_SIZE.width},${OKRUG_SLIDE_SIZE.height}L0,${OKRUG_SLIDE_SIZE.height}Z`,
@@ -76,7 +106,7 @@ export function okrugScene(
         denominator: payload.extras.denominator,
         summary: summaryFor(payload),
       }),
-      { text: !options.interactive, ...slideChromeFlags(payload.templateId) },
+      { text: !options.interactive, ...chrome },
     ),
   );
 
@@ -86,19 +116,21 @@ export function okrugScene(
     const fill = paint.fill;
     const ink = contrast(fill);
     const stroke = selectedId === org.id ? "#1F2F26" : paint.stroke;
+    const fittedPoints = box.points.map(([x, y]) => applyFit(x, y, hexFit));
     shapes.push(
       pptHex(
-        box.points,
+        fittedPoints,
         fill,
         stroke,
-        selectedId === org.id ? 1.8 : 0.75,
+        selectedId === org.id ? 1.8 : 0.75 * hexFit.scale,
         org.id,
       ),
     );
-    const cx = box.x + box.w / 2;
-    const cy = box.y + box.h / 2;
+    const cx = box.x * hexFit.scale + hexFit.dx + (box.w * hexFit.scale) / 2;
+    const cy = box.y * hexFit.scale + hexFit.dy + (box.h * hexFit.scale) / 2;
     const lines = org.lines.length ? org.lines : [org.label];
-    const size = lines.length > 2 ? 6.2 : lines.length === 2 ? 7.4 : 8.2;
+    const size =
+      (lines.length > 2 ? 6.2 : lines.length === 2 ? 7.4 : 8.2) * hexFit.scale;
     lines.forEach((line, i) => {
       shapes.push({
         ...textShape(
@@ -106,7 +138,7 @@ export function okrugScene(
           cx,
           cy + (i - (lines.length - 1) / 2) * (size + 1.1) + 1.4,
           size,
-          box.w * 0.72,
+          box.w * 0.72 * hexFit.scale,
           ink,
         ),
         facility: org.id,

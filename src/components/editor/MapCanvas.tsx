@@ -23,6 +23,7 @@ export function MapCanvas({
       <div
         className={styles.map}
         style={{ position: "relative", width: `${zoom * 100}%` }}
+        data-slide-stage="true"
       >
         <div
           dangerouslySetInnerHTML={{ __html: svg }}

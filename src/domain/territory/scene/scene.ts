@@ -16,6 +16,9 @@ import {
 } from "@/domain/okrug/bands";
 import {
   drawSlideChrome,
+  MAP_FIT_SLOT,
+  MAP_FIT_SLOT_OPEN,
+  MAP_FIT_SOURCE,
   resolveChrome,
   slideChromeFlags,
   summaryFor,
@@ -40,7 +43,7 @@ import {
 } from "@/domain/territory/medical/scales.js";
 import type { TerritoryPayload } from "@/domain/presets/schema";
 import { contrast } from "@/domain/shared/color";
-import { rectPath } from "@/domain/shared/geometry";
+import { rectPath, transformPath, fitToSlot } from "@/domain/shared/geometry";
 import { glyphAdvanceWidth, textShape } from "@/domain/shared/text";
 import type { Shape } from "@/domain/shared/types";
 
@@ -288,53 +291,28 @@ export type TerritoryScene = {
   width?: number;
 };
 
-const MAP_SOURCE = { x: 8, y: 48, w: 492, h: 252 };
-const MAP_SLOT = { x: 28, y: 118, w: 568, h: 318 };
-
-function pathScale(): number {
-  return Math.min(MAP_SLOT.w / MAP_SOURCE.w, MAP_SLOT.h / MAP_SOURCE.h);
+function mapFit(showSummary: boolean) {
+  return fitToSlot(
+    MAP_FIT_SOURCE,
+    showSummary ? MAP_FIT_SLOT : MAP_FIT_SLOT_OPEN,
+  );
 }
 
-function transformPath(
-  d: string,
-  scale: number,
-  dx: number,
-  dy: number,
-): string {
-  let out = "";
-  for (const match of d.matchAll(/([MLCQZHV])([^MLCQZHV]*)/g)) {
-    const command = match[1]!;
-    const nums = (match[2]!.match(/-?\d+(?:\.\d+)?/g) || []).map(Number);
-    if (command === "Z") {
-      out += "Z";
-      continue;
-    }
-    const mapped = nums.map((value, index) => {
-      if (command === "H") return value * scale + dx;
-      if (command === "V") return value * scale + dy;
-      return index % 2 === 0 ? value * scale + dx : value * scale + dy;
-    });
-    out += command + mapped.map((value) => Number(value.toFixed(3))).join(",");
-  }
-  return out || d;
-}
-
-function fitMapShape(shape: Shape): Shape {
-  const scale = pathScale();
-  const dx = MAP_SLOT.x - MAP_SOURCE.x * scale;
-  const dy = MAP_SLOT.y - MAP_SOURCE.y * scale;
+function fitMapShape(shape: Shape, showSummary: boolean): Shape {
+  const transform = mapFit(showSummary);
   const next: Shape = {
     ...shape,
-    d: transformPath(shape.d, scale, dx, dy),
+    d: transformPath(shape.d, transform),
   };
-  if (shape.width) next.width = Number((shape.width * scale).toFixed(3));
+  if (shape.width)
+    next.width = Number((shape.width * transform.scale).toFixed(3));
   if (shape.bbox) {
     const [x0, y0, x1, y1] = shape.bbox;
     next.bbox = [
-      x0 * scale + dx,
-      y0 * scale + dy,
-      x1 * scale + dx,
-      y1 * scale + dy,
+      x0 * transform.scale + transform.dx,
+      y0 * transform.scale + transform.dy,
+      x1 * transform.scale + transform.dx,
+      y1 * transform.scale + transform.dy,
     ];
   }
   return next;
@@ -538,7 +516,8 @@ export function scene(
 
   if (isIncidentSlide(state) && state.okrug) {
     const template = templateOf(state.okrug);
-    const fitted = shapes.map(fitMapShape);
+    const showSummary = slideChromeFlags(state.okrug.templateId).summary;
+    const fitted = shapes.map((shape) => fitMapShape(shape, showSummary));
     const slide: Shape[] = [
       {
         d: rectPath(0, 0, OKRUG_SLIDE_SIZE.width, OKRUG_SLIDE_SIZE.height),

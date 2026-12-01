@@ -4,6 +4,11 @@ import { NAMES } from "@/domain/territory/catalog/meta";
 import { INCIDENT_8_DISPLAY_VIEWS } from "@/components/shell/report-display-views";
 import { scene } from "@/domain/territory/scene/scene";
 import {
+  MAP_FIT_SLOT,
+  SLIDE_GREEN_Y,
+  SUMMARY_BOX,
+} from "@/domain/okrug/slide-chrome";
+import {
   territoryExportFilename,
   territoryPngDimensions,
 } from "@/domain/territory/scene/export";
@@ -19,6 +24,33 @@ describe("territory scene", () => {
         shapes.every((s) => typeof s.d === "string" && s.d.length > 0),
       ).toBe(true);
     }
+  });
+
+  it("fits the incident geo map below the formula and left of the table", () => {
+    const { shapes } = scene(defaultTerritoryPayload());
+    const xs: number[] = [];
+    const ys: number[] = [];
+    for (const shape of shapes.filter(
+      (item) => item.group && !item.label && item.d.length > 40,
+    )) {
+      for (const match of shape.d.matchAll(/([MLCQZHV])([^MLCQZHV]*)/g)) {
+        const command = match[1]!;
+        const nums = (match[2]!.match(/-?\d+(?:\.\d+)?/g) || []).map(Number);
+        if (command === "Z") continue;
+        if (command === "H") xs.push(...nums);
+        else if (command === "V") ys.push(...nums);
+        else {
+          nums.forEach((value, index) => {
+            if (index % 2 === 0) xs.push(value);
+            else ys.push(value);
+          });
+        }
+      }
+    }
+    expect(Math.min(...xs)).toBeGreaterThanOrEqual(MAP_FIT_SLOT.x - 2);
+    expect(Math.min(...ys)).toBeGreaterThanOrEqual(MAP_FIT_SLOT.y - 2);
+    expect(Math.max(...xs)).toBeLessThan(SUMMARY_BOX.x - 8);
+    expect(Math.max(...ys)).toBeLessThan(SLIDE_GREEN_Y - 70);
   });
 
   it("draws every medical organization on the district map", () => {

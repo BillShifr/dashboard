@@ -132,7 +132,21 @@ export function extrasWithSummary(
   };
 }
 
-export const SUMMARY_BOX = { x: 609, y: 371, w: 332, h: 141 } as const;
+export const SLIDE_GREEN_Y = 512;
+/** Ниже формулы, левее сводки — слот геокарты. */
+export const MAP_FIT_SLOT = { x: 16, y: 128, w: 580, h: 300 } as const;
+export const MAP_FIT_SLOT_OPEN = { x: 16, y: 128, w: 900, h: 360 } as const;
+export const MAP_FIT_SOURCE = { x: 4, y: 6, w: 490, h: 290 } as const;
+/** Соты при нижней таблице: не заезжать на сводку и линию. */
+export const HEX_FIT_SLOT_WITH_SUMMARY = {
+  x: 22,
+  y: 124,
+  w: 572,
+  h: 218,
+} as const;
+export const HEX_FIT_SLOT_OPEN = { x: 16, y: 124, w: 920, h: 370 } as const;
+/** Над зелёной линией, с зазором. */
+export const SUMMARY_BOX = { x: 612, y: 352, w: 328, h: 141 } as const;
 export const SUMMARY_COLS = [118, 46, 56, 56, 56] as const;
 
 export type SummaryPlacement = {
@@ -275,7 +289,7 @@ export function drawSlideChrome(
     width: 1.4,
   });
   shapes.push({
-    d: `M12,512 L940,512`,
+    d: `M12,${SLIDE_GREEN_Y} L940,${SLIDE_GREEN_Y}`,
     fill: "none",
     stroke: "#70AD47",
     width: 3,
