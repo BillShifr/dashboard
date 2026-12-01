@@ -1,3 +1,4 @@
+import type { OkrugPayload } from "@/domain/presets/schema";
 import { rectPath } from "@/domain/shared/geometry";
 import { glyphAdvanceWidth, textShape } from "@/domain/shared/text";
 import type { Shape } from "@/domain/shared/types";
@@ -55,7 +56,7 @@ export const DEFAULT_SUMMARY: SlideCell[][] = [
     cell("218,00", { bold: true, size: 8 }),
     cell("204,8%", { bold: true, size: 8, fill: "#92D050" }),
     cell("216,29", { bold: true, size: 8 }),
-    cell("196,3%", { bold: true, size: 8, fill: "#E85D5D", color: "#FFFFFF" }),
+    cell("196,3%", { bold: true, size: 8, fill: "#92D050" }),
   ],
   [
     cell("Топ МО ХМАО — Югры, требующих улучшения показателей", {
@@ -82,6 +83,54 @@ export const DEFAULT_SUMMARY: SlideCell[][] = [
     cell(""),
   ],
 ];
+
+export const PERCENT_OVER_FILL = "#92D050";
+export const PERCENT_UNDER_FILL = "#E85D5D";
+
+/** Ячейка, где весь текст — процент: >100% зелёная, <100% красная. */
+export function percentFillOf(
+  text: string,
+): { fill: string; color: string } | null {
+  const match = text.trim().match(/^[+\-−]?(\d+(?:[.,]\d+)?)\s*%$/);
+  if (!match) return null;
+  const value = Number(match[1]!.replace(",", "."));
+  if (!Number.isFinite(value)) return null;
+  if (value >= 100) return { fill: PERCENT_OVER_FILL, color: "#1F2F26" };
+  return { fill: PERCENT_UNDER_FILL, color: "#FFFFFF" };
+}
+
+export function applyPercentFill(item: SlideCell): SlideCell {
+  const painted = percentFillOf(item.text);
+  return painted ? { ...item, ...painted } : item;
+}
+
+export function slideChromeFlags(templateId: string): {
+  formula: boolean;
+  summary: boolean;
+} {
+  const salary = templateId.startsWith("salary-");
+  return { formula: salary, summary: salary };
+}
+
+export function summaryFor(payload: OkrugPayload): SlideCell[][] {
+  const keyed = payload.extras.summaries?.[payload.templateId];
+  if (keyed?.length) return keyed;
+  if (payload.templateId === "salary-doctors" && payload.extras.summary?.length)
+    return payload.extras.summary;
+  return DEFAULT_SUMMARY;
+}
+
+export function extrasWithSummary(
+  extras: OkrugPayload["extras"],
+  templateId: OkrugPayload["templateId"],
+  summary: SlideCell[][],
+): OkrugPayload["extras"] {
+  return {
+    ...extras,
+    summaries: { ...extras.summaries, [templateId]: summary },
+    ...(templateId === "salary-doctors" ? { summary } : {}),
+  };
+}
 
 export const SUMMARY_BOX = { x: 609, y: 371, w: 332, h: 141 } as const;
 export const SUMMARY_COLS = [118, 46, 56, 56, 56] as const;
@@ -147,7 +196,7 @@ export function summaryPlacements(summary: SlideCell[][]): SummaryPlacement[] {
       placements.push({
         row: rowIndex,
         col: colIndex,
-        cell: { ...item, ...span },
+        cell: applyPercentFill({ ...item, ...span }),
         x: SUMMARY_BOX.x + columnOffset(colIndex),
         y: SUMMARY_BOX.y + rowIndex * rowH,
         w: columnOffset(colIndex + span.colSpan) - columnOffset(colIndex),
@@ -195,10 +244,29 @@ export function resolveChrome(input: {
   };
 }
 
+function equalsMark(): Shape[] {
+  return [
+    {
+      d: "M10,93 L22,93",
+      fill: "none",
+      stroke: "#2F5496",
+      width: 1.4,
+    },
+    {
+      d: "M10,99 L22,99",
+      fill: "none",
+      stroke: "#2F5496",
+      width: 1.4,
+    },
+  ];
+}
+
 export function drawSlideChrome(
   chrome: ReturnType<typeof resolveChrome>,
-  options: { text: boolean },
+  options: { text: boolean; formula?: boolean; summary?: boolean },
 ): Shape[] {
+  const formula = options.formula !== false;
+  const summary = options.summary !== false;
   const shapes: Shape[] = [];
   shapes.push({
     d: `M15,71 L930,71`,
@@ -220,20 +288,33 @@ export function drawSlideChrome(
     });
   }
 
-  shapes.push(textShape("=", 10, 96, 11, 20, "#2F5496", "left"));
-  shapes.push({
-    d: "M28,96 L470,96",
-    fill: "none",
-    stroke: "#2F5496",
-    width: 0.8,
-  });
-  shapes.push(textShape(", %", 476, 96, 11, 40, "#2F5496", "left"));
+  if (formula) {
+    shapes.push(...equalsMark());
+    shapes.push({
+      d: "M28,96 L470,96",
+      fill: "none",
+      stroke: "#2F5496",
+      width: 0.8,
+    });
+    shapes.push(textShape(", %", 476, 96, 11, 40, "#2F5496", "left"));
+  }
   if (options.text) {
     shapes.push(textShape(chrome.title, 8, 36, 13, 790, "#2F5496", "left"));
-    shapes.push(textShape(chrome.numerator, 28, 88, 9, 470, "#2F5496", "left"));
-    shapes.push(
-      textShape(chrome.denominator, 28, 108, 9, 430, "#2F5496", "left"),
-    );
+    if (formula) {
+      shapes.push(
+        textShape(chrome.numerator, 28, 88, 9, 470, "#2F5496", "left"),
+      );
+      shapes.push(
+        textShape(chrome.denominator, 28, 108, 9, 430, "#2F5496", "left"),
+      );
+    }
+  }
+
+  if (!summary) {
+    if (options.text) {
+      shapes.push(textShape("1", 900, 528, 10, 20, "#1F2F26"));
+    }
+    return shapes;
   }
 
   for (const place of summaryPlacements(chrome.summary)) {

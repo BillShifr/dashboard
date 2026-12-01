@@ -12,6 +12,22 @@ export const okrugTemplateIdSchema = z.enum([
   "oms-residuals",
 ]);
 
+const slideSummarySchema = z
+  .array(
+    z
+      .array(
+        z.object({
+          text: z.string().max(160),
+          bold: z.boolean(),
+          size: z.number().min(8).max(28),
+          color: hexColor,
+          fill: hexColor,
+        }),
+      )
+      .max(6),
+  )
+  .max(8);
+
 export const okrugPayloadSchema = z.object({
   version: z.literal(1),
   templateId: okrugTemplateIdSchema,
@@ -41,21 +57,9 @@ export const okrugPayloadSchema = z.object({
         }),
       )
       .optional(),
-    summary: z
-      .array(
-        z
-          .array(
-            z.object({
-              text: z.string().max(160),
-              bold: z.boolean(),
-              size: z.number().min(8).max(28),
-              color: hexColor,
-              fill: hexColor,
-            }),
-          )
-          .max(6),
-      )
-      .max(8)
+    summary: slideSummarySchema.optional(),
+    summaries: z
+      .partialRecord(okrugTemplateIdSchema, slideSummarySchema)
       .optional(),
   }),
 });

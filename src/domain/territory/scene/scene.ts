@@ -14,7 +14,12 @@ import {
   paintOf,
   templateOf,
 } from "@/domain/okrug/bands";
-import { drawSlideChrome, resolveChrome } from "@/domain/okrug/slide-chrome";
+import {
+  drawSlideChrome,
+  resolveChrome,
+  slideChromeFlags,
+  summaryFor,
+} from "@/domain/okrug/slide-chrome";
 import {
   CENTERS,
   CITIES,
@@ -544,9 +549,12 @@ export function scene(
           title: state.okrug.title || template.defaultTitle,
           numerator: state.okrug.extras.numerator,
           denominator: state.okrug.extras.denominator,
-          summary: state.okrug.extras.summary,
+          summary: summaryFor(state.okrug),
         }),
-        { text: !options.interactive },
+        {
+          text: !options.interactive,
+          ...slideChromeFlags(state.okrug.templateId),
+        },
       ),
       ...fitted,
       ...okrugLegend(state, 448),

@@ -67,13 +67,16 @@ export async function POST(request: Request, { params }: Params) {
     if (preset.kind === "okrug" || preset.kind === "territory") {
       const imported = await parseOkrugWorkbook(buffer);
       if (preset.kind === "territory") {
-        const current =
-          readDraft(form.get("draft"), territoryPayloadSchema) ??
-          (preset.payload as TerritoryPayload);
+        const territoryDraft = readDraft(
+          form.get("draft"),
+          territoryPayloadSchema,
+        );
+        const okrugDraft = readDraft(form.get("draft"), okrugPayloadSchema);
+        const current = territoryDraft ?? (preset.payload as TerritoryPayload);
         const nextPayload: TerritoryPayload = {
           ...current,
           okrug: mergeOkrugImport(
-            current.okrug ?? defaultOkrugPayload(),
+            okrugDraft ?? current.okrug ?? defaultOkrugPayload(),
             imported,
           ),
         };
