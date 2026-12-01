@@ -39,19 +39,20 @@
 }
 
 .map {
-  min-width: 100%;
+  margin-inline: auto;
+  aspect-ratio: 960 / 540;
+  container-type: size;
 }
 
 .map :global(svg) {
   display: block;
   width: 100%;
-  height: auto;
+  height: 100%;
 }
 
 .slideOverlay {
   position: absolute;
   inset: 0;
-  container-type: size;
   pointer-events: none;
 }
 

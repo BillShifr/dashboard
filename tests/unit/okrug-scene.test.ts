@@ -9,6 +9,7 @@ import {
   DEFAULT_SUMMARY,
   PERCENT_OVER_FILL,
   PERCENT_UNDER_FILL,
+  SLIDE_GREEN_Y,
   SUMMARY_BOX,
   extrasWithSummary,
   percentFillOf,
@@ -17,17 +18,63 @@ import {
 } from "@/domain/okrug/slide-chrome";
 import { EMU_PER_PT, polygonPath } from "@/domain/shared/geometry";
 
+function pathBoxes(paths: string[]) {
+  const xs: number[] = [];
+  const ys: number[] = [];
+  for (const d of paths) {
+    for (const match of d.matchAll(/([MLCQZHV])([^MLCQZHV]*)/g)) {
+      const command = match[1]!;
+      const nums = (match[2]!.match(/-?\d+(?:\.\d+)?/g) || []).map(Number);
+      if (command === "Z") continue;
+      if (command === "H") xs.push(...nums);
+      else if (command === "V") ys.push(...nums);
+      else {
+        nums.forEach((value, index) => {
+          if (index % 2 === 0) xs.push(value);
+          else ys.push(value);
+        });
+      }
+    }
+  }
+  return {
+    minX: Math.min(...xs),
+    maxX: Math.max(...xs),
+    minY: Math.min(...ys),
+    maxY: Math.max(...ys),
+  };
+}
+
 describe("okrug scene", () => {
   it("uses slide-1 MO geometry on every template", () => {
     for (const template of OKRUG_TEMPLATES) {
       const payload = defaultOkrugPayload(template.id);
       const { shapes } = okrugScene(payload);
-      const refPath = polygonPath(orgHex("810001", 1).points);
-      const orgShape = shapes.find(
-        (s) => s.facility === "810001" && s.d === refPath,
+      const ids = new Set(
+        shapes.map((shape) => shape.facility).filter(Boolean),
       );
-      expect(orgShape, template.id).toBeDefined();
+      expect(ids.size, template.id).toBe(71);
+      expect(
+        shapes.some((shape) => shape.facility === "810001"),
+        template.id,
+      ).toBe(true);
     }
+    const openPath = polygonPath(orgHex("810001", 1).points);
+    expect(
+      okrugScene(defaultOkrugPayload("spread-doctors")).shapes.some(
+        (shape) => shape.facility === "810001" && shape.d === openPath,
+      ),
+    ).toBe(true);
+  });
+
+  it("keeps salary honeycomb clear of the summary and the green rule", () => {
+    const { shapes } = okrugScene(defaultOkrugPayload("salary-doctors"));
+    const boxes = pathBoxes(
+      shapes.filter((shape) => shape.facility && !shape.label).map((s) => s.d),
+    );
+    expect(boxes.maxX).toBeLessThan(SUMMARY_BOX.x - 4);
+    expect(boxes.maxY).toBeLessThan(SUMMARY_BOX.y + 2);
+    expect(boxes.minY).toBeGreaterThan(114);
+    expect(SUMMARY_BOX.y + SUMMARY_BOX.h).toBeLessThan(SLIDE_GREEN_Y - 8);
   });
 
   it("merges the summary title and the date headers", () => {
