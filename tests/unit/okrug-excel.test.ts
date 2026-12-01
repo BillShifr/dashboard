@@ -5,6 +5,7 @@ import { legendCounts } from "@/domain/okrug/bands";
 import {
   parseOkrugWorkbook,
   mergeOkrugImport,
+  templateAfterImport,
 } from "@/domain/okrug/import/excel";
 import { defaultOkrugPayload } from "@/domain/presets/defaults";
 import { parsePresetPayload } from "@/domain/presets/schema";
@@ -75,6 +76,65 @@ describe("okrug excel import", () => {
       legendCounts(payload).map((item) => [item.band.id, item.count]),
     );
     expect(counts).toMatchObject({ ok: 11, y90: 8, y80: 12, low: 2, none: 38 });
+  });
+
+  it("picks the slide after import without jumping out of the group", () => {
+    expect(templateAfterImport("spread-doctors", "doctors")).toBe(
+      "spread-doctors",
+    );
+    expect(templateAfterImport("spread-doctors", "mid")).toBe("spread-mid");
+    expect(templateAfterImport("spread-junior", "doctors")).toBe(
+      "spread-doctors",
+    );
+    expect(templateAfterImport("salary-doctors", "mid")).toBe("salary-mid");
+    expect(templateAfterImport("salary-junior", "doctors")).toBe(
+      "salary-doctors",
+    );
+    expect(templateAfterImport("spread-mid", "oms")).toBe("oms-residuals");
+    expect(templateAfterImport("oms-residuals", "doctors")).toBe(
+      "salary-doctors",
+    );
+    expect(templateAfterImport("oms-residuals", "oms")).toBe("oms-residuals");
+  });
+
+  it("keeps a spread slide when the file is a salary metric", async () => {
+    const imported = await parseOkrugWorkbook(
+      await load("salary-doctors.xlsx"),
+    );
+    const payload = mergeOkrugImport(
+      defaultOkrugPayload("spread-doctors"),
+      imported,
+    );
+    expect(payload.templateId).toBe("spread-doctors");
+    expect(payload.records["810001"]?.doctors).not.toBeNull();
+    const counts = Object.fromEntries(
+      legendCounts(payload).map((item) => [item.band.id, item.count]),
+    );
+    expect(counts.in + counts.below + counts.above).toBe(71);
+  });
+
+  it("moves between spread slides instead of falling back to salary-doctors", async () => {
+    const imported = await parseOkrugWorkbook(await load("salary-mid.xlsx"));
+    const current = defaultOkrugPayload("spread-doctors");
+    current.records["810001"] = {
+      ...current.records["810001"]!,
+      doctors: 201,
+    };
+    current.title = "Свой заголовок разброса";
+    const payload = mergeOkrugImport(current, imported);
+    expect(payload.templateId).toBe("spread-mid");
+    expect(payload.title).toBe("Свой заголовок разброса");
+    expect(payload.records["810001"]?.doctors).toBe(201);
+    expect(payload.records["810001"]?.mid).not.toBeNull();
+  });
+
+  it("keeps a custom salary title when the imported metric switches the slide", async () => {
+    const imported = await parseOkrugWorkbook(await load("salary-junior.xlsx"));
+    const current = defaultOkrugPayload("salary-doctors");
+    current.title = "Подпись с экрана";
+    const payload = mergeOkrugImport(current, imported);
+    expect(payload.templateId).toBe("salary-junior");
+    expect(payload.title).toBe("Подпись с экрана");
   });
 
   it("parses OMS residuals workbook", async () => {

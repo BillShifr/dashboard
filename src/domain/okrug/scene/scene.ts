@@ -13,7 +13,12 @@ import {
   officeHexagonFromEmu,
   polygonPath,
 } from "@/domain/shared/geometry";
-import { drawSlideChrome, resolveChrome } from "@/domain/okrug/slide-chrome";
+import {
+  drawSlideChrome,
+  resolveChrome,
+  slideChromeFlags,
+  summaryFor,
+} from "@/domain/okrug/slide-chrome";
 import { textShape } from "@/domain/shared/text";
 import type { Shape } from "@/domain/shared/types";
 
@@ -69,9 +74,9 @@ export function okrugScene(
         title: payload.title || template.defaultTitle,
         numerator: payload.extras.numerator,
         denominator: payload.extras.denominator,
-        summary: payload.extras.summary,
+        summary: summaryFor(payload),
       }),
-      { text: !options.interactive },
+      { text: !options.interactive, ...slideChromeFlags(payload.templateId) },
     ),
   );
 

@@ -142,6 +142,22 @@ export async function parseOkrugWorkbook(
   return { metric, values };
 }
 
+export function templateAfterImport(
+  current: OkrugPayload["templateId"],
+  metric: OkrugMetric,
+): OkrugPayload["templateId"] {
+  if (metric === "oms") return "oms-residuals";
+  const group = OKRUG_TEMPLATE_BY_ID[current].group;
+  if (group === "spread") {
+    if (metric === "junior") return "spread-junior";
+    if (metric === "mid") return "spread-mid";
+    return "spread-doctors";
+  }
+  if (metric === "junior") return "salary-junior";
+  if (metric === "mid") return "salary-mid";
+  return "salary-doctors";
+}
+
 export function mergeOkrugImport(
   payload: OkrugPayload,
   imported: OkrugImportResult,
@@ -154,20 +170,7 @@ export function mergeOkrugImport(
       [imported.metric]: imported.values[org.id] ?? null,
     };
   }
-  const templateId =
-    imported.metric === "oms"
-      ? "oms-residuals"
-      : imported.metric === "junior"
-        ? payload.templateId.includes("spread")
-          ? "spread-junior"
-          : "salary-junior"
-        : imported.metric === "mid"
-          ? payload.templateId.includes("spread")
-            ? "spread-mid"
-            : "salary-mid"
-          : payload.templateId.includes("spread")
-            ? "spread-doctors"
-            : "salary-doctors";
+  const templateId = templateAfterImport(payload.templateId, imported.metric);
   const prev = OKRUG_TEMPLATE_BY_ID[payload.templateId];
   const next = OKRUG_TEMPLATE_BY_ID[templateId];
   const title =

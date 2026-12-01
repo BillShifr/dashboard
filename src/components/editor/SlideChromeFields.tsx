@@ -4,8 +4,10 @@ import type { CSSProperties, ChangeEvent } from "react";
 import {
   DEFAULT_DENOMINATOR,
   DEFAULT_NUMERATOR,
-  DEFAULT_SUMMARY,
   SLIDE_LOGO,
+  extrasWithSummary,
+  slideChromeFlags,
+  summaryFor,
   summaryPlacements,
   wrapSlideText,
   type SlideCell,
@@ -29,10 +31,9 @@ export function SlideChromeFields({
   picked: { row: number; col: number } | null;
   onPick: (cell: { row: number; col: number } | null) => void;
 }) {
-  const summary = payload.extras.summary?.length
-    ? payload.extras.summary
-    : DEFAULT_SUMMARY;
-  const placements = summaryPlacements(summary);
+  const flags = slideChromeFlags(payload.templateId);
+  const summary = summaryFor(payload);
+  const placements = flags.summary ? summaryPlacements(summary) : [];
 
   function patchExtras(partial: Partial<OkrugPayload["extras"]>) {
     onChange({ ...payload, extras: { ...payload.extras, ...partial } });
@@ -43,7 +44,10 @@ export function SlideChromeFields({
     const current = next[row]?.[col];
     if (!current) return;
     next[row]![col] = { ...current, ...partial };
-    patchExtras({ summary: next });
+    onChange({
+      ...payload,
+      extras: extrasWithSummary(payload.extras, payload.templateId, next),
+    });
   }
 
   return (
@@ -69,24 +73,30 @@ export function SlideChromeFields({
           onChange({ ...payload, title: event.target.value })
         }
       />
-      <textarea
-        className={styles.slideFormula}
-        style={box(28, 78, 440, 16)}
-        disabled={disabled}
-        value={payload.extras.numerator ?? DEFAULT_NUMERATOR}
-        maxLength={300}
-        aria-label="Числитель"
-        onChange={(event) => patchExtras({ numerator: event.target.value })}
-      />
-      <textarea
-        className={styles.slideFormula}
-        style={box(28, 100, 440, 16)}
-        disabled={disabled}
-        value={payload.extras.denominator ?? DEFAULT_DENOMINATOR}
-        maxLength={300}
-        aria-label="Знаменатель"
-        onChange={(event) => patchExtras({ denominator: event.target.value })}
-      />
+      {flags.formula ? (
+        <>
+          <textarea
+            className={styles.slideFormula}
+            style={box(28, 78, 440, 16)}
+            disabled={disabled}
+            value={payload.extras.numerator ?? DEFAULT_NUMERATOR}
+            maxLength={300}
+            aria-label="Числитель"
+            onChange={(event) => patchExtras({ numerator: event.target.value })}
+          />
+          <textarea
+            className={styles.slideFormula}
+            style={box(28, 100, 440, 16)}
+            disabled={disabled}
+            value={payload.extras.denominator ?? DEFAULT_DENOMINATOR}
+            maxLength={300}
+            aria-label="Знаменатель"
+            onChange={(event) =>
+              patchExtras({ denominator: event.target.value })
+            }
+          />
+        </>
+      ) : null}
       {placements.map((place) => {
         const item = place.cell;
         const merged = (item.rowSpan ?? 1) > 1;
@@ -146,9 +156,8 @@ export function SlideCellTools({
   onChange,
   picked,
 }: Props & { picked: { row: number; col: number } | null }) {
-  const summary = payload.extras.summary?.length
-    ? payload.extras.summary
-    : DEFAULT_SUMMARY;
+  if (!slideChromeFlags(payload.templateId).summary) return null;
+  const summary = summaryFor(payload);
   const active = picked ? summary[picked.row]?.[picked.col] : undefined;
   if (!picked || !active) return null;
   const row = picked.row;
@@ -161,7 +170,7 @@ export function SlideCellTools({
     next[row]![col] = { ...current, ...partial };
     onChange({
       ...payload,
-      extras: { ...payload.extras, summary: next },
+      extras: extrasWithSummary(payload.extras, payload.templateId, next),
     });
   }
 

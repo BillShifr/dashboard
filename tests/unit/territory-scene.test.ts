@@ -60,6 +60,37 @@ describe("territory scene", () => {
     ).toBe("yugra-medical-hex.png");
   });
 
+  it("hides leftover formula on the geo map for spread and OMS", () => {
+    for (const templateId of ["spread-doctors", "oms-residuals"] as const) {
+      const state = defaultTerritoryPayload();
+      state.okrug = {
+        ...state.okrug!,
+        templateId,
+        title:
+          templateId === "oms-residuals"
+            ? "Остатки средств ОМС на счетах МО из расчета среднемесячных расходов"
+            : "Разброс в достижении целевого уровня заработной платы (за счет всех источников финансирования) врачей",
+      };
+      const { shapes } = scene(state);
+      expect(
+        shapes.some(
+          (shape) =>
+            shape.label ===
+            "средняя фактическая ЗП по категории за 9 месяцев 2026 года",
+        ),
+        templateId,
+      ).toBe(false);
+      expect(
+        shapes.some((shape) => shape.label === "Параметр"),
+        templateId,
+      ).toBe(false);
+      expect(
+        shapes.some((shape) => shape.label === "?" || shape.label === "="),
+        templateId,
+      ).toBe(false);
+    }
+  });
+
   it("uses the 16:9 slide for the incident map", () => {
     const dims = territoryPngDimensions(defaultTerritoryPayload());
     expect(dims.width).toBe(1920);
