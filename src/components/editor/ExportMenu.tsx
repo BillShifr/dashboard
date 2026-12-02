@@ -13,10 +13,12 @@ export function ExportMenu({
   busy,
   onPng,
   onPdf,
+  onPptx,
 }: {
   busy?: boolean;
   onPng: () => void;
   onPdf: () => void;
+  onPptx?: () => void;
 }) {
   return (
     <DropdownMenu>
@@ -27,6 +29,11 @@ export function ExportMenu({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
+        {onPptx ? (
+          <DropdownMenuItem disabled={busy} onSelect={() => onPptx()}>
+            PowerPoint
+          </DropdownMenuItem>
+        ) : null}
         <DropdownMenuItem disabled={busy} onSelect={() => onPng()}>
           PNG
         </DropdownMenuItem>

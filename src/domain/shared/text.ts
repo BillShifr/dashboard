@@ -92,6 +92,8 @@ export function textShape(
     d: textPath(label, x, y, size, width, align),
     fill,
     label,
+    fontSize: size,
+    align,
     bbox: [
       x - (align === "center" ? w / 2 : 0) - 1,
       y - size * 0.85 - 1,

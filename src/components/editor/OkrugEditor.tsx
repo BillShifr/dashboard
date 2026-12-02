@@ -17,12 +17,14 @@ import { OKRUG_ORGS } from "@/domain/okrug/catalog";
 import { metricValue, okrugKpis, templateOf } from "@/domain/okrug/bands";
 import {
   buildOkrugPdfBlob,
+  buildOkrugPptx,
   buildOkrugSvg,
   okrugExportFilename,
   okrugPngDimensions,
 } from "@/domain/okrug/scene/export";
 import { okrugSlideSections } from "@/components/editor/okrug-slide-sections";
 import type { OkrugPayload } from "@/domain/presets/schema";
+import { loadSlideLogo, pptxFile } from "@/domain/shared/pptx-slide";
 import { downloadBlob, svgToPngBlob } from "@/domain/shared/png";
 
 type Props = {
@@ -81,6 +83,7 @@ export function OkrugEditor({
   const importExcelRef = useRef<(file: File) => Promise<void>>(async () => {});
   const exportPngRef = useRef<() => Promise<void>>(async () => {});
   const exportPdfRef = useRef<() => void>(() => {});
+  const exportPptxRef = useRef<() => Promise<void>>(async () => {});
   const kpi = useMemo(() => okrugKpis(payload), [payload]);
   const svg = useMemo(
     () => buildOkrugSvg(payload, true, selected),
@@ -152,6 +155,20 @@ export function OkrugEditor({
     }
   }
 
+  async function exportPptx() {
+    setExportBusy(true);
+    setNotice(null);
+    try {
+      const bytes = await buildOkrugPptx(payload, await loadSlideLogo());
+      downloadBlob(pptxFile(bytes), okrugExportFilename(payload, "pptx"));
+      setNotice("PowerPoint готов");
+    } catch {
+      setNotice("Не удалось создать PowerPoint");
+    } finally {
+      setExportBusy(false);
+    }
+  }
+
   function exportPdf() {
     setExportBusy(true);
     setNotice(null);
@@ -196,6 +213,7 @@ export function OkrugEditor({
     importExcelRef.current = importExcel;
     exportPngRef.current = exportPng;
     exportPdfRef.current = exportPdf;
+    exportPptxRef.current = exportPptx;
   });
 
   useLayoutEffect(() => {
@@ -210,6 +228,7 @@ export function OkrugEditor({
           busy={exportBusy}
           onPng={() => void exportPngRef.current()}
           onPdf={() => exportPdfRef.current()}
+          onPptx={() => void exportPptxRef.current()}
         />
         <Button
           type="button"
