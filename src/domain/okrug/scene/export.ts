@@ -1,7 +1,13 @@
 import type { OkrugPayload } from "@/domain/presets/schema";
 import { okrugScene, orgTitle } from "@/domain/okrug/scene/scene";
 import { templateOf } from "@/domain/okrug/bands";
+import {
+  resolveChrome,
+  slideChromeFlags,
+  summaryFor,
+} from "@/domain/okrug/slide-chrome";
 import { shapesPagesToPdfBlob } from "@/domain/shared/pdf";
+import { buildEditablePptx } from "@/domain/shared/pptx-slide";
 import { shapesToSvg } from "@/domain/shared/svg";
 
 export function buildOkrugSvg(
@@ -29,9 +35,32 @@ export function okrugPngDimensions(): { width: number; height: number } {
 
 export function okrugExportFilename(
   payload: OkrugPayload,
-  ext: "png" | "pdf",
+  ext: "png" | "pdf" | "pptx",
 ): string {
   return `okrug-${payload.templateId}.${ext}`;
+}
+
+export async function buildOkrugPptx(
+  payload: OkrugPayload,
+  logoData?: string,
+): Promise<Uint8Array> {
+  const template = templateOf(payload);
+  const flags = slideChromeFlags(payload.templateId);
+  const chrome = resolveChrome({
+    title: payload.title || template.defaultTitle,
+    numerator: payload.extras.numerator,
+    denominator: payload.extras.denominator,
+    summary: summaryFor(payload),
+  });
+  return buildEditablePptx(okrugScene(payload).shapes, {
+    title: chrome.title,
+    formula: flags.formula,
+    summary: flags.summary,
+    numerator: chrome.numerator,
+    denominator: chrome.denominator,
+    summaryGrid: chrome.summary,
+    logoData,
+  });
 }
 
 export function buildOkrugPdfBlob(payload: OkrugPayload): Blob {

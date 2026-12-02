@@ -22,14 +22,17 @@ import { defaultOkrugPayload } from "@/domain/presets/defaults";
 import type { OkrugPayload, TerritoryPayload } from "@/domain/presets/schema";
 import { Button } from "@/components/ui/button";
 import { downloadBlob, svgToPngBlob } from "@/domain/shared/png";
+import { loadSlideLogo, pptxFile } from "@/domain/shared/pptx-slide";
 import {
   buildOkrugPdfBlob,
+  buildOkrugPptx,
   buildOkrugSvg,
   okrugExportFilename,
   okrugPngDimensions,
 } from "@/domain/okrug/scene/export";
 import {
   buildTerritoryPdfBlob,
+  buildTerritoryPptx,
   buildTerritorySvg,
   territoryExportFilename,
   territoryPngDimensions,
@@ -116,6 +119,28 @@ export function TerritoryEditor({
       setNotice("PNG готов");
     } catch {
       setNotice("Не удалось создать PNG");
+    } finally {
+      setExportBusy(false);
+    }
+  }
+
+  async function exportPptx() {
+    setExportBusy(true);
+    setNotice(null);
+    try {
+      const logo = await loadSlideLogo();
+      const bytes = honeycombView
+        ? await buildOkrugPptx(honeycomb, logo)
+        : await buildTerritoryPptx(mapPayload, logo);
+      downloadBlob(
+        pptxFile(bytes),
+        honeycombView
+          ? okrugExportFilename(honeycomb, "pptx")
+          : territoryExportFilename(mapPayload, "pptx"),
+      );
+      setNotice("PowerPoint готов");
+    } catch {
+      setNotice("Не удалось создать PowerPoint");
     } finally {
       setExportBusy(false);
     }
@@ -240,7 +265,12 @@ export function TerritoryEditor({
           disabled={disabled || importBusy}
           onFile={(file) => void importExcel(file)}
         />
-        <ExportMenu busy={exportBusy} onPng={exportPng} onPdf={exportPdf} />
+        <ExportMenu
+          busy={exportBusy}
+          onPng={exportPng}
+          onPdf={exportPdf}
+          onPptx={() => void exportPptx()}
+        />
         {!disabled && (
           <Button
             type="button"

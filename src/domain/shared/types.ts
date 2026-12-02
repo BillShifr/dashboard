@@ -9,6 +9,8 @@ export type Shape = {
   group?: string | null;
   facility?: string;
   label?: string;
+  fontSize?: number;
+  align?: "center" | "left";
   bbox?: [number, number, number, number];
   image?: { href: string; x: number; y: number; w: number; h: number };
 };
