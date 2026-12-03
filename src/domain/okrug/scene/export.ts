@@ -2,6 +2,7 @@ import type { OkrugPayload } from "@/domain/presets/schema";
 import { okrugScene, orgTitle } from "@/domain/okrug/scene/scene";
 import { templateOf } from "@/domain/okrug/bands";
 import {
+  formulaOf,
   resolveChrome,
   slideChromeFlags,
   summaryFor,
@@ -37,7 +38,10 @@ export function okrugExportFilename(
   payload: OkrugPayload,
   ext: "png" | "pdf" | "pptx",
 ): string {
-  return `okrug-${payload.templateId}.${ext}`;
+  const name = templateOf(payload)
+    .shortName.replace(/[\\/:*?"<>|]/g, " ")
+    .trim();
+  return `${name || payload.templateId}.${ext}`;
 }
 
 export async function buildOkrugPptx(
@@ -48,8 +52,8 @@ export async function buildOkrugPptx(
   const flags = slideChromeFlags(payload.templateId);
   const chrome = resolveChrome({
     title: payload.title || template.defaultTitle,
-    numerator: payload.extras.numerator,
-    denominator: payload.extras.denominator,
+    numerator: formulaOf(payload).numerator,
+    denominator: formulaOf(payload).denominator,
     summary: summaryFor(payload),
   });
   return buildEditablePptx(okrugScene(payload).shapes, {

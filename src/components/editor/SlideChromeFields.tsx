@@ -5,6 +5,7 @@ import {
   DEFAULT_DENOMINATOR,
   DEFAULT_NUMERATOR,
   SLIDE_LOGO,
+  formulaOf,
   extrasWithSummary,
   slideChromeFlags,
   summaryFor,
@@ -35,8 +36,23 @@ export function SlideChromeFields({
   const summary = summaryFor(payload);
   const placements = flags.summary ? summaryPlacements(summary) : [];
 
-  function patchExtras(partial: Partial<OkrugPayload["extras"]>) {
-    onChange({ ...payload, extras: { ...payload.extras, ...partial } });
+  function patchFormula(partial: { numerator?: string; denominator?: string }) {
+    const current = formulaOf(payload);
+    onChange({
+      ...payload,
+      extras: {
+        ...payload.extras,
+        formulas: {
+          ...payload.extras.formulas,
+          [payload.templateId]: {
+            numerator:
+              partial.numerator ?? current.numerator ?? DEFAULT_NUMERATOR,
+            denominator:
+              partial.denominator ?? current.denominator ?? DEFAULT_DENOMINATOR,
+          },
+        },
+      },
+    });
   }
 
   function patchCell(row: number, col: number, partial: Partial<SlideCell>) {
@@ -70,7 +86,17 @@ export function SlideChromeFields({
         maxLength={240}
         aria-label="Заголовок слайда"
         onChange={(event) =>
-          onChange({ ...payload, title: event.target.value })
+          onChange({
+            ...payload,
+            title: event.target.value,
+            extras: {
+              ...payload.extras,
+              titles: {
+                ...payload.extras.titles,
+                [payload.templateId]: event.target.value,
+              },
+            },
+          })
         }
       />
       {flags.formula ? (
@@ -79,20 +105,22 @@ export function SlideChromeFields({
             className={styles.slideFormula}
             style={box(28, 78, 440, 16)}
             disabled={disabled}
-            value={payload.extras.numerator ?? DEFAULT_NUMERATOR}
+            value={formulaOf(payload).numerator ?? DEFAULT_NUMERATOR}
             maxLength={300}
             aria-label="Числитель"
-            onChange={(event) => patchExtras({ numerator: event.target.value })}
+            onChange={(event) =>
+              patchFormula({ numerator: event.target.value })
+            }
           />
           <textarea
             className={styles.slideFormula}
             style={box(28, 100, 440, 16)}
             disabled={disabled}
-            value={payload.extras.denominator ?? DEFAULT_DENOMINATOR}
+            value={formulaOf(payload).denominator ?? DEFAULT_DENOMINATOR}
             maxLength={300}
             aria-label="Знаменатель"
             onChange={(event) =>
-              patchExtras({ denominator: event.target.value })
+              patchFormula({ denominator: event.target.value })
             }
           />
         </>

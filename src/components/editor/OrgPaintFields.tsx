@@ -1,6 +1,11 @@
 "use client";
 
-import { metricValue, paintOf, templateOf } from "@/domain/okrug/bands";
+import {
+  paintOf,
+  slideValue,
+  slideValuesFor,
+  templateOf,
+} from "@/domain/okrug/bands";
 import { OKRUG_ORGS } from "@/domain/okrug/catalog";
 import type { OkrugPayload } from "@/domain/presets/schema";
 import styles from "./editor.module.css";
@@ -12,32 +17,26 @@ type Props = {
   onChange: (next: OkrugPayload) => void;
 };
 
-const EMPTY_RECORD = {
-  doctors: null,
-  mid: null,
-  junior: null,
-  oms: null,
-} as const;
-
 export function OrgPaintFields({ payload, orgId, disabled, onChange }: Props) {
   const org = OKRUG_ORGS.find((item) => item.id === orgId);
   const paint = paintOf(payload, orgId);
-  const custom = payload.extras.appearance?.[orgId];
   const template = templateOf(payload);
-  const value = metricValue(payload, orgId);
+  const value = slideValue(payload, orgId);
+  const custom = payload.extras.appearances?.[payload.templateId]?.[orgId];
 
   function setPaint(partial: { fill?: string | null; stroke?: string | null }) {
-    const current = payload.extras.appearance?.[orgId] ?? {
-      fill: null,
-      stroke: null,
-    };
+    const current = payload.extras.appearances?.[payload.templateId]?.[orgId] ??
+      payload.extras.appearance?.[orgId] ?? { fill: null, stroke: null };
     onChange({
       ...payload,
       extras: {
         ...payload.extras,
-        appearance: {
-          ...payload.extras.appearance,
-          [orgId]: { ...current, ...partial },
+        appearances: {
+          ...payload.extras.appearances,
+          [payload.templateId]: {
+            ...payload.extras.appearances?.[payload.templateId],
+            [orgId]: { ...current, ...partial },
+          },
         },
       },
     });
@@ -73,11 +72,14 @@ export function OrgPaintFields({ payload, orgId, disabled, onChange }: Props) {
               return;
             onChange({
               ...payload,
-              records: {
-                ...payload.records,
-                [orgId]: {
-                  ...(payload.records[orgId] ?? EMPTY_RECORD),
-                  [template.metric]: next,
+              extras: {
+                ...payload.extras,
+                slideValues: {
+                  ...payload.extras.slideValues,
+                  [payload.templateId]: {
+                    ...slideValuesFor(payload),
+                    [orgId]: next,
+                  },
                 },
               },
             });

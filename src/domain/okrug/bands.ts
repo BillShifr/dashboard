@@ -22,6 +22,29 @@ export function metricValue(
   return row[metric];
 }
 
+/** Значение конкретного слайда. Свой словарь не подменяется числами другого раздела. */
+export function slideValue(
+  payload: OkrugPayload,
+  id: string,
+  templateId: OkrugPayload["templateId"] = payload.templateId,
+): number | null {
+  const own = payload.extras.slideValues?.[templateId];
+  if (own) return own[id] ?? null;
+  return metricValue(payload, id, OKRUG_TEMPLATE_BY_ID[templateId].metric);
+}
+
+export function slideValuesFor(
+  payload: OkrugPayload,
+  templateId: OkrugPayload["templateId"] = payload.templateId,
+): Record<string, number | null> {
+  const own = payload.extras.slideValues?.[templateId];
+  if (own) return { ...own };
+  const metric = OKRUG_TEMPLATE_BY_ID[templateId].metric;
+  return Object.fromEntries(
+    OKRUG_ORGS.map((org) => [org.id, metricValue(payload, org.id, metric)]),
+  );
+}
+
 export function bandMatches(band: OkrugBand, value: number | null): boolean {
   if (band.missing && value === null) return true;
   if (band.zeroMissing && value === 0) return true;
@@ -47,13 +70,19 @@ export function bandFor(
 
 export function fillFor(payload: OkrugPayload, id: string): string {
   const template = templateOf(payload);
-  const value = metricValue(payload, id);
+  const value = slideValue(payload, id);
   return bandFor(template, value)?.color ?? OKRUG_COLORS.empty;
 }
 
-/** Ручной цвет и граница поверх правила Excel. Пустое поле значит «как в диапазоне». */
+function appearanceOf(payload: OkrugPayload, id: string) {
+  const perSlide = payload.extras.appearances;
+  if (perSlide) return perSlide[payload.templateId]?.[id];
+  return payload.extras.appearance?.[id];
+}
+
+/** Ручной цвет и граница только этого слайда, поверх правила его чисел. */
 export function paintOf(payload: OkrugPayload, id: string) {
-  const custom = payload.extras.appearance?.[id];
+  const custom = appearanceOf(payload, id);
   const fill = custom?.fill || fillFor(payload, id);
   return {
     fill,
@@ -71,7 +100,7 @@ export function legendCounts(payload: OkrugPayload): OkrugLegendItem[] {
   return template.bands.map((band) => ({
     band,
     count: OKRUG_ORGS.filter(
-      (org) => bandFor(template, metricValue(payload, org.id))?.id === band.id,
+      (org) => bandFor(template, slideValue(payload, org.id))?.id === band.id,
     ).length,
   }));
 }
@@ -79,7 +108,7 @@ export function legendCounts(payload: OkrugPayload): OkrugLegendItem[] {
 export function participatingIds(payload: OkrugPayload): string[] {
   const template = templateOf(payload);
   return OKRUG_ORGS.filter((org) => {
-    const value = metricValue(payload, org.id);
+    const value = slideValue(payload, org.id);
     const none = template.bands.find((b) => b.missing || b.zeroMissing);
     if (none && bandMatches(none, value)) return false;
     return value !== null;
@@ -103,7 +132,7 @@ export function okrugKpis(payload: OkrugPayload): {
   const none = pick("none") + pick("zero");
   const filled = participatingIds(payload).length;
   const values = participatingIds(payload)
-    .map((id) => metricValue(payload, id))
+    .map((id) => slideValue(payload, id))
     .filter((v): v is number => v !== null);
   const average =
     values.length === 0

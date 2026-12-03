@@ -28,6 +28,7 @@ type Props = {
   version: number;
   payload: unknown;
   readOnly: boolean;
+  reportName: string;
 };
 
 export function EditorShell({
@@ -36,6 +37,7 @@ export function EditorShell({
   version: initialVersion,
   payload: initialPayload,
   readOnly,
+  reportName,
 }: Props) {
   const [version, setVersion] = useState(initialVersion);
   const [payload, setPayload] = useState(initialPayload);
@@ -109,6 +111,7 @@ export function EditorShell({
           }) => void
         }
         onSave={onSave}
+        reportName={reportName}
       />
     );
   }
@@ -130,6 +133,7 @@ export function EditorShell({
           }) => void
         }
         onSave={onSave}
+        reportName={reportName}
       />
     );
   }

@@ -27,6 +27,7 @@ export default async function EditorPage({
         version={preset.version}
         payload={preset.payload}
         readOnly={user.role === "viewer"}
+        reportName={preset.name}
       />
     </EditorFrame>
   );

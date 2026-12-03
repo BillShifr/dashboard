@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { paintOf } from "@/domain/okrug/bands";
 import { OKRUG_ORGS } from "@/domain/okrug/catalog";
-import { payloadForOkrugSlide, readyOkrugSlides } from "@/domain/okrug/ready";
+import {
+  payloadForOkrugSlide,
+  readyOkrugSlides,
+  readySlideExportPath,
+} from "@/domain/okrug/ready";
 import { OKRUG_TEMPLATE_BY_ID } from "@/domain/okrug/templates";
 import { defaultOkrugPayload } from "@/domain/presets/defaults";
 
@@ -16,6 +21,28 @@ describe("ready okrug slides", () => {
     payload.records[OKRUG_ORGS[1]!.id]!.oms = 1.2;
     expect(readyOkrugSlides(payload).map((template) => template.group)).toEqual(
       ["achievement", "spread", "oms"],
+    );
+  });
+
+  it("does not carry a manual fill onto another slide", () => {
+    const payload = defaultOkrugPayload("salary-doctors");
+    payload.extras.appearances = {
+      "salary-doctors": { "810001": { fill: "#112233", stroke: null } },
+    };
+    expect(paintOf(payload, "810001").fill).toBe("#112233");
+    expect(
+      paintOf({ ...payload, templateId: "spread-doctors" }, "810001").fill,
+    ).not.toBe("#112233");
+  });
+
+  it("puts every format of a slide into a folder named after the report", () => {
+    const path = readySlideExportPath(
+      "тест1",
+      OKRUG_TEMPLATE_BY_ID["spread-junior"],
+      "pptx",
+    );
+    expect(path).toBe(
+      "тест1/Разброс ЗП младший персонал/Разброс ЗП младший персонал.pptx",
     );
   });
 

@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { legendCounts } from "@/domain/okrug/bands";
+import { legendCounts, slideValue } from "@/domain/okrug/bands";
 import {
   parseOkrugWorkbook,
   mergeOkrugImport,
@@ -36,7 +36,7 @@ describe("okrug excel import", () => {
       fill: "#112233",
       stroke: "#445566",
     });
-    expect(payload.records["810001"]?.doctors).not.toBeNull();
+    expect(slideValue(payload, "810001")).not.toBeNull();
   });
 
   it("colors doctors achievement as on slide 1", async () => {
@@ -106,7 +106,7 @@ describe("okrug excel import", () => {
       imported,
     );
     expect(payload.templateId).toBe("spread-doctors");
-    expect(payload.records["810001"]?.doctors).not.toBeNull();
+    expect(slideValue(payload, "810001")).not.toBeNull();
     const counts = Object.fromEntries(
       legendCounts(payload).map((item) => [item.band.id, item.count]),
     );
@@ -125,7 +125,10 @@ describe("okrug excel import", () => {
     expect(payload.templateId).toBe("spread-mid");
     expect(payload.title).toBe("Свой заголовок разброса");
     expect(payload.records["810001"]?.doctors).toBe(201);
-    expect(payload.records["810001"]?.mid).not.toBeNull();
+    expect(slideValue(payload, "810001")).not.toBeNull();
+    expect(
+      slideValue({ ...payload, templateId: "salary-mid" }, "810001"),
+    ).toBeNull();
   });
 
   it("keeps a custom salary title when the imported metric switches the slide", async () => {

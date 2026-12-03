@@ -1,5 +1,4 @@
 import type { WorkspaceSection } from "@/components/shell/constructor-context";
-import { templateOf } from "@/domain/okrug/bands";
 import { OKRUG_TEMPLATES } from "@/domain/okrug/templates";
 import type { OkrugPayload } from "@/domain/presets/schema";
 
@@ -26,12 +25,16 @@ export function okrugSlideSections(
         onSelect: () => {
           if (disabled) return;
           const next = OKRUG_TEMPLATES.find((t) => t.id === item.id)!;
-          const prev = templateOf(payload);
-          const title =
-            payload.title === prev.defaultTitle
-              ? next.defaultTitle
-              : payload.title;
-          onChange({ ...payload, templateId: item.id, title });
+          const titles = {
+            ...payload.extras.titles,
+            [payload.templateId]: payload.title,
+          };
+          onChange({
+            ...payload,
+            templateId: item.id,
+            title: titles[item.id] ?? next.defaultTitle,
+            extras: { ...payload.extras, titles },
+          });
         },
       }),
     ),

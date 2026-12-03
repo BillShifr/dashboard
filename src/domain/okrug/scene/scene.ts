@@ -17,6 +17,7 @@ import {
 } from "@/domain/shared/geometry";
 import {
   drawSlideChrome,
+  formulaOf,
   resolveChrome,
   slideChromeFlags,
   summaryFor,
@@ -80,8 +81,8 @@ export function okrugScene(
     ...drawSlideChrome(
       resolveChrome({
         title: payload.title || template.defaultTitle,
-        numerator: payload.extras.numerator,
-        denominator: payload.extras.denominator,
+        numerator: formulaOf(payload).numerator,
+        denominator: formulaOf(payload).denominator,
         summary: summaryFor(payload),
       }),
       { text: !options.interactive, ...chrome },
