@@ -76,7 +76,18 @@ describe("editable powerpoint export", () => {
   });
 
   it("uses the salary frame in the PowerPoint file for spread and OMS", async () => {
-    for (const id of ["spread-doctors", "oms-residuals"] as const) {
+    for (const id of [
+      "spread-doctors",
+      "spread-mid",
+      "spread-junior",
+    ] as const) {
+      const xml = await slideXml(await buildOkrugPptx(defaultOkrugPayload(id)));
+      expect(xml, id).not.toContain("<a:tbl>");
+      expect(xml, id).not.toContain("средняя фактическая ЗП");
+      expect(xml, id).toContain('prst="hexagon"');
+    }
+    {
+      const id = "oms-residuals" as const;
       const xml = await slideXml(await buildOkrugPptx(defaultOkrugPayload(id)));
       expect(xml, id).toContain("<a:tbl>");
       expect(xml, id).toContain("средняя фактическая ЗП");

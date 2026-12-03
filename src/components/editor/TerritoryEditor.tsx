@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useLayoutEffect, useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { ExportMenu } from "@/components/editor/ExportMenu";
 import { FilledSlideMarks } from "@/components/editor/FilledSlideMarks";
 import { saveReadySlidesFolder } from "@/components/editor/incident-bundle";
@@ -283,19 +290,36 @@ export function TerritoryEditor({
     }
   }
 
+  const actionsRef = useRef({
+    importExcel,
+    exportPng,
+    exportPdf,
+    exportPptx,
+    exportReady,
+  });
+  useEffect(() => {
+    actionsRef.current = {
+      importExcel,
+      exportPng,
+      exportPdf,
+      exportPptx,
+      exportReady,
+    };
+  });
+
   useLayoutEffect(() => {
     setToolbar(
       <>
         <ImportFileButton
           accept=".xlsx,.xls"
           disabled={disabled || importBusy}
-          onFile={(file) => void importExcel(file)}
+          onFile={(file) => void actionsRef.current.importExcel(file)}
         />
         <ExportMenu
           busy={exportBusy}
-          onPng={exportPng}
-          onPdf={exportPdf}
-          onPptx={() => void exportPptx()}
+          onPng={() => void actionsRef.current.exportPng()}
+          onPdf={() => actionsRef.current.exportPdf()}
+          onPptx={() => void actionsRef.current.exportPptx()}
         />
         <FilledSlideMarks payload={honeycomb} />
         <Button
@@ -303,7 +327,7 @@ export function TerritoryEditor({
           size="sm"
           variant="outline"
           disabled={disabled || exportBusy || readyCount === 0}
-          onClick={() => void exportReady()}
+          onClick={() => void actionsRef.current.exportReady()}
         >
           Выгрузить готовые
         </Button>
@@ -323,7 +347,7 @@ export function TerritoryEditor({
         )}
       </>,
     );
-    // export handlers close over payload from this render
+    // Обработчики читают открытый слайд через actionsRef.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     disabled,

@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { legendCounts, slideValue } from "@/domain/okrug/bands";
+import { OKRUG_TEMPLATES } from "@/domain/okrug/templates";
 import {
   parseOkrugWorkbook,
   mergeOkrugImport,
@@ -95,6 +96,45 @@ describe("okrug excel import", () => {
       "salary-doctors",
     );
     expect(templateAfterImport("oms-residuals", "oms")).toBe("oms-residuals");
+  });
+
+  it("stays on the open slide when the file is that slide's metric", async () => {
+    const fileByMetric = {
+      doctors: "salary-doctors.xlsx",
+      mid: "salary-mid.xlsx",
+      junior: "salary-junior.xlsx",
+      oms: "oms.xlsx",
+    } as const;
+    for (const template of OKRUG_TEMPLATES) {
+      const imported = await parseOkrugWorkbook(
+        await load(fileByMetric[template.metric]),
+      );
+      const payload = mergeOkrugImport(
+        defaultOkrugPayload(template.id),
+        imported,
+      );
+      expect(payload.templateId, template.id).toBe(template.id);
+    }
+  });
+
+  it("keeps every spread slide inside the spread group", async () => {
+    const files = [
+      await parseOkrugWorkbook(await load("salary-doctors.xlsx")),
+      await parseOkrugWorkbook(await load("salary-mid.xlsx")),
+      await parseOkrugWorkbook(await load("salary-junior.xlsx")),
+    ];
+    for (const id of [
+      "spread-doctors",
+      "spread-mid",
+      "spread-junior",
+    ] as const) {
+      for (const imported of files) {
+        const payload = mergeOkrugImport(defaultOkrugPayload(id), imported);
+        expect(payload.templateId, `${id} ${imported.metric}`).toMatch(
+          /^spread-/,
+        );
+      }
+    }
   });
 
   it("keeps a spread slide when the file is a salary metric", async () => {

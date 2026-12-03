@@ -1,4 +1,8 @@
 import type { OkrugPayload } from "@/domain/presets/schema";
+import {
+  OKRUG_TEMPLATE_BY_ID,
+  type OkrugTemplate,
+} from "@/domain/okrug/templates";
 import { rectPath } from "@/domain/shared/geometry";
 import { glyphAdvanceWidth, textShape } from "@/domain/shared/text";
 import type { Shape } from "@/domain/shared/types";
@@ -104,12 +108,16 @@ export function applyPercentFill(item: SlideCell): SlideCell {
   return painted ? { ...item, ...painted } : item;
 }
 
-/** Все семь слайдов — один каркас: формула и нижняя сводка, как на «ЗП врачей». */
+/** Зарплата и ОМС держат формулу и сводку. На трёх слайдах разброса их нет. */
 export function slideChromeFlags(templateId: string): {
   formula: boolean;
   summary: boolean;
 } {
-  void templateId;
+  const group =
+    templateId in OKRUG_TEMPLATE_BY_ID
+      ? OKRUG_TEMPLATE_BY_ID[templateId as OkrugTemplate["id"]].group
+      : "achievement";
+  if (group === "spread") return { formula: false, summary: false };
   return { formula: true, summary: true };
 }
 
