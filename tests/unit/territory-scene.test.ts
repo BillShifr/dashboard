@@ -92,17 +92,14 @@ describe("territory scene", () => {
     ).toBe("yugra-medical-hex.png");
   });
 
-  it("hides leftover formula on the geo map for spread and OMS", () => {
-    for (const templateId of ["spread-doctors", "oms-residuals"] as const) {
+  it("hides the formula and the summary on the spread geo map", () => {
+    for (const templateId of [
+      "spread-doctors",
+      "spread-mid",
+      "spread-junior",
+    ] as const) {
       const state = defaultTerritoryPayload();
-      state.okrug = {
-        ...state.okrug!,
-        templateId,
-        title:
-          templateId === "oms-residuals"
-            ? "Остатки средств ОМС на счетах МО из расчета среднемесячных расходов"
-            : "Разброс в достижении целевого уровня заработной платы (за счет всех источников финансирования) врачей",
-      };
+      state.okrug = { ...state.okrug!, templateId };
       const { shapes } = scene(state);
       expect(
         shapes.some(
@@ -111,16 +108,23 @@ describe("territory scene", () => {
             "средняя фактическая ЗП по категории за 9 месяцев 2026 года",
         ),
         templateId,
-      ).toBe(true);
+      ).toBe(false);
       expect(
         shapes.some((shape) => shape.label === "Параметр"),
         templateId,
-      ).toBe(true);
-      expect(
-        shapes.some((shape) => shape.label === "?" || shape.label === "="),
-        templateId,
       ).toBe(false);
     }
+    const oms = defaultTerritoryPayload();
+    oms.okrug = { ...oms.okrug!, templateId: "oms-residuals" };
+    const omsShapes = scene(oms).shapes;
+    expect(
+      omsShapes.some(
+        (shape) =>
+          shape.label ===
+          "средняя фактическая ЗП по категории за 9 месяцев 2026 года",
+      ),
+    ).toBe(true);
+    expect(omsShapes.some((shape) => shape.label === "Параметр")).toBe(true);
   });
 
   it("uses the 16:9 slide for the incident map", () => {

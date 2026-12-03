@@ -194,13 +194,10 @@ describe("okrug scene", () => {
     ).toBe(true);
   });
 
-  it("uses the salary-doctors frame on spread and OMS", () => {
+  it("keeps the salary honeycomb on spread and OMS", () => {
     const canon = okrugScene(defaultOkrugPayload("salary-doctors"));
     const canonHex = canon.shapes.find(
       (shape) => shape.facility === "810001" && !shape.label,
-    )!.d;
-    const canonLine = canon.shapes.find(
-      (shape) => shape.role === "formula-line",
     )!.d;
     for (const id of ["spread-doctors", "oms-residuals"] as const) {
       const { shapes } = okrugScene(defaultOkrugPayload(id));
@@ -208,15 +205,37 @@ describe("okrug scene", () => {
         shapes.find((shape) => shape.facility === "810001" && !shape.label)?.d,
         id,
       ).toBe(canonHex);
-      expect(shapes.find((shape) => shape.role === "formula-line")?.d, id).toBe(
-        canonLine,
-      );
+    }
+  });
+
+  it("drops the formula and the summary on every spread slide", () => {
+    for (const id of [
+      "spread-doctors",
+      "spread-mid",
+      "spread-junior",
+    ] as const) {
+      const { shapes } = okrugScene(defaultOkrugPayload(id));
+      expect(
+        shapes.some((shape) => shape.role === "formula-line"),
+        id,
+      ).toBe(false);
+      expect(
+        shapes.some((shape) => shape.label === DEFAULT_NUMERATOR),
+        id,
+      ).toBe(false);
       expect(
         shapes.some((shape) => shape.label === "Параметр"),
         id,
+      ).toBe(false);
+    }
+    for (const id of ["salary-mid", "oms-residuals"] as const) {
+      const { shapes } = okrugScene(defaultOkrugPayload(id));
+      expect(
+        shapes.some((shape) => shape.role === "formula-line"),
+        id,
       ).toBe(true);
       expect(
-        shapes.some((shape) => shape.label === DEFAULT_NUMERATOR),
+        shapes.some((shape) => shape.label === "Параметр"),
         id,
       ).toBe(true);
     }
