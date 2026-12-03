@@ -11,6 +11,8 @@ export type Shape = {
   label?: string;
   fontSize?: number;
   align?: "center" | "left";
+  /** Какие объекты слайда выгрузка заменяет отдельными полями PowerPoint. */
+  role?: "summary" | "chrome-text" | "formula-line" | "legend";
   bbox?: [number, number, number, number];
   image?: { href: string; x: number; y: number; w: number; h: number };
 };

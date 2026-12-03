@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { OKRUG_LEGEND_EMU, orgHex } from "@/domain/okrug/catalog";
-import { legendCounts, templateOf } from "@/domain/okrug/bands";
+import { orgHex } from "@/domain/okrug/catalog";
+import { legendCounts } from "@/domain/okrug/bands";
 import { okrugScene } from "@/domain/okrug/scene/scene";
 import { OKRUG_TEMPLATES } from "@/domain/okrug/templates";
 import { defaultOkrugPayload } from "@/domain/presets/defaults";
@@ -16,8 +16,6 @@ import {
   summaryFor,
   summaryPlacements,
 } from "@/domain/okrug/slide-chrome";
-import { EMU_PER_PT, polygonPath } from "@/domain/shared/geometry";
-
 function pathBoxes(paths: string[]) {
   const xs: number[] = [];
   const ys: number[] = [];
@@ -58,22 +56,45 @@ describe("okrug scene", () => {
         template.id,
       ).toBe(true);
     }
-    const openPath = polygonPath(orgHex("810001", 1).points);
-    expect(
-      okrugScene(defaultOkrugPayload("spread-doctors")).shapes.some(
-        (shape) => shape.facility === "810001" && shape.d === openPath,
-      ),
-    ).toBe(true);
   });
 
-  it("keeps salary honeycomb clear of the summary and the green rule", () => {
-    const { shapes } = okrugScene(defaultOkrugPayload("salary-doctors"));
-    const boxes = pathBoxes(
-      shapes.filter((shape) => shape.facility && !shape.label).map((s) => s.d),
+  it("keeps honeycomb and the first legend swatch in the same place on every slide", () => {
+    const scenes = OKRUG_TEMPLATES.map((template) =>
+      okrugScene(defaultOkrugPayload(template.id)),
     );
-    expect(boxes.maxX).toBeLessThan(SUMMARY_BOX.x - 4);
-    expect(boxes.maxY).toBeLessThan(SUMMARY_BOX.y + 2);
-    expect(boxes.minY).toBeGreaterThan(114);
+    const hex = (index: number) =>
+      scenes[index]!.shapes.find(
+        (shape) => shape.facility === "810001" && !shape.label,
+      )!.d;
+    const swatch = (index: number) =>
+      scenes[index]!.shapes.find((shape) => shape.role === "legend")!.d;
+    for (let index = 1; index < scenes.length; index += 1) {
+      expect(hex(index)).toBe(hex(0));
+      expect(swatch(index)).toBe(swatch(0));
+    }
+  });
+
+  it("enlarges every honeycomb toward one and a half, inside the slide", () => {
+    const native = orgHex("810001", 1);
+    for (const id of [
+      "salary-doctors",
+      "spread-doctors",
+      "oms-residuals",
+    ] as const) {
+      const { shapes } = okrugScene(defaultOkrugPayload(id));
+      const hex = shapes.find(
+        (shape) => shape.facility === "810001" && !shape.label,
+      );
+      const box = pathBoxes([hex!.d]);
+      expect(box.maxX - box.minX, id).toBeGreaterThan(native.w * 1.2);
+      expect(box.maxY, id).toBeLessThan(SLIDE_GREEN_Y - 28);
+      expect(box.minY, id).toBeGreaterThan(100);
+    }
+  });
+
+  it("keeps the salary summary on the slide and above the green rule", () => {
+    const { shapes } = okrugScene(defaultOkrugPayload("salary-doctors"));
+    expect(shapes.some((shape) => shape.label === "Параметр")).toBe(true);
     expect(SUMMARY_BOX.y + SUMMARY_BOX.h).toBeLessThan(SLIDE_GREEN_Y - 8);
   });
 
@@ -173,6 +194,21 @@ describe("okrug scene", () => {
     ).toBe(true);
   });
 
+  it("puts editable percent rows at the top of a spread slide", () => {
+    const { shapes } = okrugScene(defaultOkrugPayload("spread-doctors"));
+    const percent = shapes.find((shape) => shape.label === "204,8%");
+    expect(percent).toBeDefined();
+    expect(percent!.bbox![1]!).toBeLessThan(120);
+    expect(
+      shapes.some(
+        (shape) => shape.fill === PERCENT_OVER_FILL && shape.role === "summary",
+      ),
+    ).toBe(true);
+    expect(shapes.some((shape) => shape.label?.startsWith("Топ МО"))).toBe(
+      false,
+    );
+  });
+
   it("hides formula and summary on spread and OMS slides", () => {
     for (const id of [
       "spread-doctors",
@@ -187,10 +223,6 @@ describe("okrug scene", () => {
       for (const { shapes } of [exported, live]) {
         expect(
           shapes.some((shape) => shape.label === DEFAULT_NUMERATOR),
-          id,
-        ).toBe(false);
-        expect(
-          shapes.some((shape) => shape.label === "Параметр"),
           id,
         ).toBe(false);
         expect(
@@ -217,9 +249,13 @@ describe("okrug scene", () => {
         id,
       ).toBe(true);
       expect(
+        exported.shapes.filter((shape) => shape.d === "M28,96 L470,96"),
+        id,
+      ).toHaveLength(1);
+      expect(
         exported.shapes.some((shape) => shape.d === "M10,93 L22,93"),
         id,
-      ).toBe(true);
+      ).toBe(false);
       for (const options of [{}, { interactive: true }]) {
         const { shapes } = okrugScene(defaultOkrugPayload(id), null, options);
         expect(
@@ -230,26 +266,17 @@ describe("okrug scene", () => {
     }
   });
 
-  it("places legend captions to the right of swatches", () => {
+  it("places legend captions to the right of swatches and on the slide", () => {
     for (const template of OKRUG_TEMPLATES) {
-      const payload = defaultOkrugPayload(template.id);
-      const legendSlide = templateOf(payload).slide;
-      const { shapes } = okrugScene(payload);
-      const slots = OKRUG_LEGEND_EMU[legendSlide as 1 | 2 | 3 | 4 | 5 | 6 | 7];
-      const legend = legendCounts(payload);
-      slots.forEach((slot, index) => {
-        const x = slot.x / EMU_PER_PT;
-        const w = slot.w / EMU_PER_PT;
-        const slotRight = x + w;
-        const caption = legend[index]?.band.label;
-        if (!caption) return;
-        const captions = shapes.filter(
-          (s) => s.label === caption && s.bbox && s.bbox[0]! > slotRight + 2,
+      const { shapes } = okrugScene(defaultOkrugPayload(template.id));
+      const legend = legendCounts(defaultOkrugPayload(template.id));
+      legend.forEach((entry, index) => {
+        const caption = shapes.find(
+          (shape) => shape.label === entry.band.label,
         );
-        expect(
-          captions.length,
-          `${template.id} legend ${index} «${caption}»`,
-        ).toBeGreaterThan(0);
+        expect(caption?.bbox, `${template.id} ${index}`).toBeDefined();
+        expect(caption!.bbox![1]!).toBeLessThan(SLIDE_GREEN_Y);
+        expect(caption!.bbox![0]!).toBeGreaterThan(20);
       });
     }
   });

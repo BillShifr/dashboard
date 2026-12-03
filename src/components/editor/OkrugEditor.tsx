@@ -2,6 +2,8 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ExportMenu } from "@/components/editor/ExportMenu";
+import { FilledSlideMarks } from "@/components/editor/FilledSlideMarks";
+import { buildReadySlidesZip } from "@/components/editor/incident-bundle";
 import { ImportFileButton } from "@/components/editor/ImportFileButton";
 import { MapCanvas } from "@/components/editor/MapCanvas";
 import { OrgPaintFields } from "@/components/editor/OrgPaintFields";
@@ -14,6 +16,7 @@ import styles from "@/components/editor/editor.module.css";
 import { useConstructor } from "@/components/shell/constructor-context";
 import { Button } from "@/components/ui/button";
 import { OKRUG_ORGS } from "@/domain/okrug/catalog";
+import { readyOkrugSlides } from "@/domain/okrug/ready";
 import { metricValue, okrugKpis, templateOf } from "@/domain/okrug/bands";
 import {
   buildOkrugPdfBlob,
@@ -77,6 +80,7 @@ export function OkrugEditor({
   const [notice, setNotice] = useState<string | null>(null);
 
   const template = templateOf(payload);
+  const readyCount = readyOkrugSlides(payload).length;
   const { setSections, setToolbar } = useConstructor();
   const onSaveRef = useRef(onSave);
   const onChangeRef = useRef(onChange);
@@ -84,6 +88,7 @@ export function OkrugEditor({
   const exportPngRef = useRef<() => Promise<void>>(async () => {});
   const exportPdfRef = useRef<() => void>(() => {});
   const exportPptxRef = useRef<() => Promise<void>>(async () => {});
+  const exportReadyRef = useRef<() => Promise<void>>(async () => {});
   const kpi = useMemo(() => okrugKpis(payload), [payload]);
   const svg = useMemo(
     () => buildOkrugSvg(payload, true, selected),
@@ -155,6 +160,24 @@ export function OkrugEditor({
     }
   }
 
+  async function exportReady() {
+    setExportBusy(true);
+    setNotice(null);
+    try {
+      const archive = await buildReadySlidesZip(payload);
+      if (!archive) {
+        setNotice("Нет заполненных слайдов");
+        return;
+      }
+      downloadBlob(archive, "incident-8-slides.zip");
+      setNotice(`Архив: ${readyOkrugSlides(payload).length} слайдов`);
+    } catch {
+      setNotice("Не удалось собрать архив");
+    } finally {
+      setExportBusy(false);
+    }
+  }
+
   async function exportPptx() {
     setExportBusy(true);
     setNotice(null);
@@ -214,6 +237,7 @@ export function OkrugEditor({
     exportPngRef.current = exportPng;
     exportPdfRef.current = exportPdf;
     exportPptxRef.current = exportPptx;
+    exportReadyRef.current = exportReady;
   });
 
   useLayoutEffect(() => {
@@ -230,6 +254,16 @@ export function OkrugEditor({
           onPdf={() => exportPdfRef.current()}
           onPptx={() => void exportPptxRef.current()}
         />
+        <FilledSlideMarks payload={payload} />
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={disabled || exportBusy || readyCount === 0}
+          onClick={() => void exportReadyRef.current()}
+        >
+          Выгрузить готовые
+        </Button>
         <Button
           type="button"
           size="sm"
@@ -241,7 +275,15 @@ export function OkrugEditor({
         </Button>
       </>,
     );
-  }, [disabled, importBusy, exportBusy, pending, setToolbar, ownToolbar]);
+  }, [
+    disabled,
+    importBusy,
+    exportBusy,
+    pending,
+    readyCount,
+    setToolbar,
+    ownToolbar,
+  ]);
 
   return (
     <div className={styles.shell}>

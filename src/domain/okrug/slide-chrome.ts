@@ -107,9 +107,14 @@ export function applyPercentFill(item: SlideCell): SlideCell {
 export function slideChromeFlags(templateId: string): {
   formula: boolean;
   summary: boolean;
+  spreadHeader: boolean;
 } {
   const salary = templateId.startsWith("salary-");
-  return { formula: salary, summary: salary };
+  return {
+    formula: salary,
+    summary: salary,
+    spreadHeader: templateId.startsWith("spread-"),
+  };
 }
 
 export function summaryFor(payload: OkrugPayload): SlideCell[][] {
@@ -147,6 +152,8 @@ export const HEX_FIT_SLOT_WITH_SUMMARY = {
 export const HEX_FIT_SLOT_OPEN = { x: 16, y: 124, w: 920, h: 370 } as const;
 /** Над зелёной линией, с зазором. */
 export const SUMMARY_BOX = { x: 612, y: 352, w: 328, h: 141 } as const;
+/** Верхние три строки сводки на слайдах разброса: цифры правятся, проценты красятся. */
+export const SPREAD_HEADER_BOX = { x: 16, y: 66, w: 520, h: 46 } as const;
 export const SUMMARY_COLS = [118, 46, 56, 56, 56] as const;
 
 export type SummaryPlacement = {
@@ -190,10 +197,13 @@ function cellAlign(
   return "center";
 }
 
-export function summaryPlacements(summary: SlideCell[][]): SummaryPlacement[] {
+export function summaryPlacements(
+  summary: SlideCell[][],
+  box: { x: number; y: number; w: number; h: number } = SUMMARY_BOX,
+): SummaryPlacement[] {
   const rowCount = summary.length || 1;
   const colCount = summary[0]?.length ?? 0;
-  const rowH = SUMMARY_BOX.h / rowCount;
+  const rowH = box.h / rowCount;
   const covered = new Set<string>();
   const placements: SummaryPlacement[] = [];
 
@@ -211,8 +221,8 @@ export function summaryPlacements(summary: SlideCell[][]): SummaryPlacement[] {
         row: rowIndex,
         col: colIndex,
         cell: applyPercentFill({ ...item, ...span }),
-        x: SUMMARY_BOX.x + columnOffset(colIndex),
-        y: SUMMARY_BOX.y + rowIndex * rowH,
+        x: box.x + columnOffset(colIndex),
+        y: box.y + rowIndex * rowH,
         w: columnOffset(colIndex + span.colSpan) - columnOffset(colIndex),
         h: rowH * span.rowSpan,
         align: cellAlign(rowIndex, colIndex, span.colSpan, span.rowSpan),
@@ -221,6 +231,13 @@ export function summaryPlacements(summary: SlideCell[][]): SummaryPlacement[] {
   });
 
   return placements;
+}
+
+/** Строки «Параметр / целевой / факт» — верх сводки, без списка МО. */
+export function spreadHeaderPlacements(
+  summary: SlideCell[][],
+): SummaryPlacement[] {
+  return summaryPlacements(summary.slice(0, 3), SPREAD_HEADER_BOX);
 }
 
 export function wrapSlideText(text: string, size: number, maxWidth: number) {
@@ -258,26 +275,24 @@ export function resolveChrome(input: {
   };
 }
 
-function equalsMark(): Shape[] {
-  return [
-    {
-      d: "M10,93 L22,93",
-      fill: "none",
-      stroke: "#2F5496",
-      width: 1.4,
-    },
-    {
-      d: "M10,99 L22,99",
-      fill: "none",
-      stroke: "#2F5496",
-      width: 1.4,
-    },
-  ];
+function formulaLine(): Shape {
+  return {
+    d: "M28,96 L470,96",
+    fill: "none",
+    stroke: "#2F5496",
+    width: 1.15,
+    role: "formula-line",
+  };
 }
 
 export function drawSlideChrome(
   chrome: ReturnType<typeof resolveChrome>,
-  options: { text: boolean; formula?: boolean; summary?: boolean },
+  options: {
+    text: boolean;
+    formula?: boolean;
+    summary?: boolean;
+    spreadHeader?: boolean;
+  },
 ): Shape[] {
   const formula = options.formula !== false;
   const summary = options.summary !== false;
@@ -303,51 +318,83 @@ export function drawSlideChrome(
   }
 
   if (formula) {
-    shapes.push(...equalsMark());
+    shapes.push(formulaLine());
     shapes.push({
-      d: "M28,96 L470,96",
-      fill: "none",
-      stroke: "#2F5496",
-      width: 0.8,
+      ...textShape(", %", 476, 96, 11, 40, "#2F5496", "left"),
+      role: "chrome-text",
     });
-    shapes.push(textShape(", %", 476, 96, 11, 40, "#2F5496", "left"));
   }
   if (options.text) {
-    shapes.push(textShape(chrome.title, 8, 36, 13, 790, "#2F5496", "left"));
+    shapes.push({
+      ...textShape(chrome.title, 8, 36, 13, 790, "#2F5496", "left"),
+      role: "chrome-text",
+    });
     if (formula) {
-      shapes.push(
-        textShape(chrome.numerator, 28, 88, 9, 470, "#2F5496", "left"),
-      );
-      shapes.push(
-        textShape(chrome.denominator, 28, 108, 9, 430, "#2F5496", "left"),
-      );
+      shapes.push({
+        ...textShape(chrome.numerator, 28, 88, 9, 470, "#2F5496", "left"),
+        role: "chrome-text",
+      });
+      shapes.push({
+        ...textShape(chrome.denominator, 28, 108, 9, 430, "#2F5496", "left"),
+        role: "chrome-text",
+      });
     }
   }
 
   if (!summary) {
+    if (options.spreadHeader) {
+      shapes.push(
+        ...summaryShapes(
+          spreadHeaderPlacements(chrome.summary),
+          options.text,
+          "summary",
+        ),
+      );
+    }
     if (options.text) {
       shapes.push(textShape("1", 900, 528, 10, 20, "#1F2F26"));
     }
     return shapes;
   }
 
-  for (const place of summaryPlacements(chrome.summary)) {
+  shapes.push(
+    ...summaryShapes(
+      summaryPlacements(chrome.summary),
+      options.text,
+      "summary",
+    ),
+  );
+
+  if (options.text) {
+    shapes.push(textShape("1", 900, 528, 10, 20, "#1F2F26"));
+  }
+  return shapes;
+}
+
+function summaryShapes(
+  places: SummaryPlacement[],
+  text: boolean,
+  role: Shape["role"],
+): Shape[] {
+  const shapes: Shape[] = [];
+  for (const place of places) {
     const { cell: item, x, y, w, h, align } = place;
     shapes.push({
       d: rectPath(x, y, w, h),
       fill: item.fill,
       stroke: "#1F2F26",
       width: 0.6,
+      role,
     });
-    if (!options.text || !item.text) continue;
+    if (!text || !item.text) continue;
     const pad = 4;
     const lines = wrapSlideText(item.text, item.size, w - pad * 2);
     const lineH = item.size * 1.2;
     let baseline = y + (h - lines.length * lineH) / 2 + item.size * 0.82;
     for (const line of lines) {
       const tx = align === "center" ? x + w / 2 : x + pad;
-      shapes.push(
-        textShape(
+      const glyph = {
+        ...textShape(
           line,
           tx,
           baseline,
@@ -356,10 +403,12 @@ export function drawSlideChrome(
           item.color,
           align,
         ),
-      );
+        role,
+      };
+      shapes.push(glyph);
       if (item.bold) {
-        shapes.push(
-          textShape(
+        shapes.push({
+          ...textShape(
             line,
             tx + 0.35,
             baseline,
@@ -368,14 +417,11 @@ export function drawSlideChrome(
             item.color,
             align,
           ),
-        );
+          role,
+        });
       }
       baseline += lineH;
     }
-  }
-
-  if (options.text) {
-    shapes.push(textShape("1", 900, 528, 10, 20, "#1F2F26"));
   }
   return shapes;
 }

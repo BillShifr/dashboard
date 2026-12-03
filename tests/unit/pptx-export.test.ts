@@ -82,6 +82,11 @@ describe("editable powerpoint export", () => {
       expect(xml, id).not.toContain("средняя фактическая ЗП");
       expect(xml, id).toContain('prst="hexagon"');
     }
+    const oms = await slideXml(
+      await buildOkrugPptx(defaultOkrugPayload("oms-residuals")),
+    );
+    expect(oms).toContain("Более 4,6");
+    expect(oms).toContain("От 0,01 до 0,5");
   });
 
   it("keeps the geo map as editable freeform shapes", async () => {
