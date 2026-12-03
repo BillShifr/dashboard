@@ -275,6 +275,8 @@ export function OkrugEditor({
         </Button>
       </>,
     );
+    // Метки зависят от readyCount, обработчики читают payload через ref.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     disabled,
     importBusy,
