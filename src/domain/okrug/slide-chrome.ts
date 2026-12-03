@@ -104,17 +104,13 @@ export function applyPercentFill(item: SlideCell): SlideCell {
   return painted ? { ...item, ...painted } : item;
 }
 
+/** Все семь слайдов — один каркас: формула и нижняя сводка, как на «ЗП врачей». */
 export function slideChromeFlags(templateId: string): {
   formula: boolean;
   summary: boolean;
-  spreadHeader: boolean;
 } {
-  const salary = templateId.startsWith("salary-");
-  return {
-    formula: salary,
-    summary: salary,
-    spreadHeader: templateId.startsWith("spread-"),
-  };
+  void templateId;
+  return { formula: true, summary: true };
 }
 
 export function summaryFor(payload: OkrugPayload): SlideCell[][] {
@@ -152,8 +148,6 @@ export const HEX_FIT_SLOT_WITH_SUMMARY = {
 export const HEX_FIT_SLOT_OPEN = { x: 16, y: 124, w: 920, h: 370 } as const;
 /** Над зелёной линией, с зазором. */
 export const SUMMARY_BOX = { x: 612, y: 352, w: 328, h: 141 } as const;
-/** Верхние три строки сводки на слайдах разброса: цифры правятся, проценты красятся. */
-export const SPREAD_HEADER_BOX = { x: 16, y: 66, w: 520, h: 46 } as const;
 export const SUMMARY_COLS = [118, 46, 56, 56, 56] as const;
 
 export type SummaryPlacement = {
@@ -233,13 +227,6 @@ export function summaryPlacements(
   return placements;
 }
 
-/** Строки «Параметр / целевой / факт» — верх сводки, без списка МО. */
-export function spreadHeaderPlacements(
-  summary: SlideCell[][],
-): SummaryPlacement[] {
-  return summaryPlacements(summary.slice(0, 3), SPREAD_HEADER_BOX);
-}
-
 export function wrapSlideText(text: string, size: number, maxWidth: number) {
   const words = text.trim().split(/\s+/).filter(Boolean);
   if (!words.length) return [];
@@ -291,7 +278,6 @@ export function drawSlideChrome(
     text: boolean;
     formula?: boolean;
     summary?: boolean;
-    spreadHeader?: boolean;
   },
 ): Shape[] {
   const formula = options.formula !== false;
@@ -342,15 +328,6 @@ export function drawSlideChrome(
   }
 
   if (!summary) {
-    if (options.spreadHeader) {
-      shapes.push(
-        ...summaryShapes(
-          spreadHeaderPlacements(chrome.summary),
-          options.text,
-          "summary",
-        ),
-      );
-    }
     if (options.text) {
       shapes.push(textShape("1", 900, 528, 10, 20, "#1F2F26"));
     }
