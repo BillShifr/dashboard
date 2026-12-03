@@ -17,8 +17,6 @@ import {
 } from "@/domain/shared/geometry";
 import {
   drawSlideChrome,
-  HEX_FIT_SLOT_OPEN,
-  HEX_FIT_SLOT_WITH_SUMMARY,
   resolveChrome,
   slideChromeFlags,
   summaryFor,
@@ -29,40 +27,20 @@ import type { Shape } from "@/domain/shared/types";
 /** Единая геометрия сот региона — как на слайде 1; легенда остаётся по номеру слайда. */
 const OKRUG_MAP_LAYOUT_SLIDE: OkrugSlideNo = 1;
 
-function honeycombFit(showSummary: boolean) {
+/** Под формулой и над полосой легенды. 1,5× макета шире слайда, поэтому масштаб упирается в этот прямоугольник. */
+const HONEYCOMB_SLOT = { x: 12, y: 108, w: 936, h: 370 } as const;
+
+function honeycombFit() {
   const boxes = OKRUG_ORGS.map((org) => orgHex(org.id, OKRUG_MAP_LAYOUT_SLIDE));
   const minX = Math.min(...boxes.map((box) => box.x));
   const minY = Math.min(...boxes.map((box) => box.y));
   const maxX = Math.max(...boxes.map((box) => box.x + box.w));
   const maxY = Math.max(...boxes.map((box) => box.y + box.h));
-  const slot = showSummary ? HEX_FIT_SLOT_WITH_SUMMARY : HEX_FIT_SLOT_OPEN;
-  const transform = fitToSlot(
+  return fitToSlot(
     { x: minX, y: minY, w: maxX - minX, h: maxY - minY },
-    slot,
-    { maxScale: 1 },
+    HONEYCOMB_SLOT,
+    { maxScale: 1.5 },
   );
-  if (
-    transform.scale === 1 &&
-    minX >= slot.x &&
-    minY >= slot.y &&
-    maxX <= slot.x + slot.w &&
-    maxY <= slot.y + slot.h
-  ) {
-    return { scale: 1, dx: 0, dy: 0 };
-  }
-  return transform;
-}
-
-function legendLabelX(
-  slotX: number,
-  slotW: number,
-): { x: number; align: "left" | "center" } {
-  const mid = slotX + slotW / 2;
-  const slideMid = OKRUG_SLIDE_SIZE.width / 2;
-  if (mid <= slideMid) {
-    return { x: slotX + slotW + 8, align: "left" };
-  }
-  return { x: slotX + slotW + 8, align: "left" };
 }
 
 function pptHex(
@@ -90,7 +68,7 @@ export function okrugScene(
   const template = templateOf(payload);
   const legendSlide = template.slide as OkrugSlideNo;
   const chrome = slideChromeFlags(payload.templateId);
-  const hexFit = honeycombFit(chrome.summary);
+  const hexFit = honeycombFit();
   const shapes: Shape[] = [
     {
       d: `M0,0L${OKRUG_SLIDE_SIZE.width},0L${OKRUG_SLIDE_SIZE.width},${OKRUG_SLIDE_SIZE.height}L0,${OKRUG_SLIDE_SIZE.height}Z`,
@@ -148,28 +126,51 @@ export function okrugScene(
 
   const legend = legendCounts(payload);
   const slots = OKRUG_LEGEND_EMU[legendSlide];
+  const swatch = 20;
+  const pitch = 132;
+  const legendY = HONEYCOMB_SLOT.y + HONEYCOMB_SLOT.h + 6;
   slots.forEach((slot, index) => {
     const entry = legend[index];
     const fill = entry?.band.color ?? slot.color;
     const count = entry?.count ?? 0;
     const label = entry?.band.label ?? "";
-    const x = slot.x / EMU_PER_PT;
-    const y = slot.y / EMU_PER_PT;
-    const w = slot.w / EMU_PER_PT;
-    const h = slot.h / EMU_PER_PT;
-    shapes.push(
-      pptHex(
-        officeHexagonFromEmu(slot.x, slot.y, slot.w, slot.h),
+    const x = 16 + index * pitch;
+    const y = legendY;
+    shapes.push({
+      ...pptHex(
+        officeHexagonFromEmu(
+          x * EMU_PER_PT,
+          y * EMU_PER_PT,
+          swatch * EMU_PER_PT,
+          swatch * EMU_PER_PT,
+        ),
         fill,
         "#FFFFFF",
         0.75,
       ),
+      role: "legend",
+    });
+    shapes.push(
+      textShape(
+        String(count),
+        x + swatch / 2,
+        y + swatch / 2 + 1.2,
+        8,
+        swatch * 0.7,
+        contrast(fill),
+      ),
     );
-    const lx = x + w / 2;
-    const ly = y + h / 2 + 1.4;
-    shapes.push(textShape(String(count), lx, ly, 9, w * 0.7, contrast(fill)));
-    const { x: labelX, align: labelAlign } = legendLabelX(x, w);
-    shapes.push(textShape(label, labelX, ly, 7.2, 220, "#1F2F26", labelAlign));
+    shapes.push(
+      textShape(
+        label,
+        x + swatch + 4,
+        y + swatch / 2 + 1.2,
+        7.2,
+        100,
+        "#1F2F26",
+        "left",
+      ),
+    );
   });
 
   return {

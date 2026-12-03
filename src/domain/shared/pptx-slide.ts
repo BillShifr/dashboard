@@ -96,19 +96,14 @@ function pathGeom(d: string): PathGeom | null {
   };
 }
 
-/** Заголовок, формула и сводка рисуются отдельными объектами PowerPoint. */
-function replacedByNativeBlock(shape: Shape, geom: PathGeom): boolean {
-  const cx = (geom.minX + geom.maxX) / 2;
-  const cy = (geom.minY + geom.maxY) / 2;
-  if (
-    cx >= SUMMARY_BOX.x - 4 &&
-    cy >= SUMMARY_BOX.y - 4 &&
-    cy <= SUMMARY_BOX.y + SUMMARY_BOX.h + 6
-  ) {
-    return true;
-  }
-  if (shape.label && cy < 120 && cx < 560) return true;
-  return !shape.label && geom.maxX < 28 && cy > 85 && cy < 115;
+/** Заголовок и формула собираются заново. Нижняя сводка — только если её заменяет таблица. Легенда ОМС в той же зоне остаётся. */
+function replacedByNativeBlock(
+  shape: Shape,
+  copy: { summary: boolean; formula: boolean },
+): boolean {
+  if (shape.role === "chrome-text") return true;
+  if (shape.role === "formula-line" && copy.formula) return true;
+  return shape.role === "summary" && copy.summary;
 }
 
 export type PptxSlideCopy = {
@@ -279,7 +274,7 @@ export async function buildEditablePptx(
   for (const shape of shapes) {
     if (shape.image) continue;
     const geom = pathGeom(shape.d);
-    if (!geom || replacedByNativeBlock(shape, geom)) continue;
+    if (!geom || replacedByNativeBlock(shape, copy)) continue;
     if (shape.label) captions.push(shape);
     else drawings.push(shape);
   }

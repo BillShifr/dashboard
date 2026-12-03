@@ -2,6 +2,8 @@
 
 import { useCallback, useLayoutEffect, useMemo, useState } from "react";
 import { ExportMenu } from "@/components/editor/ExportMenu";
+import { FilledSlideMarks } from "@/components/editor/FilledSlideMarks";
+import { buildReadySlidesZip } from "@/components/editor/incident-bundle";
 import { ImportFileButton } from "@/components/editor/ImportFileButton";
 import { MapCanvas } from "@/components/editor/MapCanvas";
 import { ZoomControl } from "@/components/editor/ZoomControl";
@@ -12,6 +14,7 @@ import { useConstructor } from "@/components/shell/constructor-context";
 import { mapDisplaySidebarItems } from "@/components/shell/map-display-sidebar";
 import type { MapDisplayViewId } from "@/components/shell/report-display-views";
 import { OKRUG_ORGS } from "@/domain/okrug/catalog";
+import { readyOkrugSlides } from "@/domain/okrug/ready";
 import { metricValue, templateOf } from "@/domain/okrug/bands";
 import { OrgPaintFields } from "@/components/editor/OrgPaintFields";
 import {
@@ -97,6 +100,7 @@ export function TerritoryEditor({
   }
 
   const honeycomb = payload.okrug ?? defaultOkrugPayload();
+  const readyCount = readyOkrugSlides(honeycomb).length;
   const honeycombView = viewMode === "hex";
 
   async function exportPng() {
@@ -119,6 +123,24 @@ export function TerritoryEditor({
       setNotice("PNG готов");
     } catch {
       setNotice("Не удалось создать PNG");
+    } finally {
+      setExportBusy(false);
+    }
+  }
+
+  async function exportReady() {
+    setExportBusy(true);
+    setNotice(null);
+    try {
+      const archive = await buildReadySlidesZip(honeycomb);
+      if (!archive) {
+        setNotice("Нет заполненных слайдов");
+        return;
+      }
+      downloadBlob(archive, "incident-8-slides.zip");
+      setNotice(`Архив: ${readyOkrugSlides(honeycomb).length} слайдов`);
+    } catch {
+      setNotice("Не удалось собрать архив");
     } finally {
       setExportBusy(false);
     }
@@ -271,6 +293,16 @@ export function TerritoryEditor({
           onPdf={exportPdf}
           onPptx={() => void exportPptx()}
         />
+        <FilledSlideMarks payload={honeycomb} />
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={disabled || exportBusy || readyCount === 0}
+          onClick={() => void exportReady()}
+        >
+          Выгрузить готовые
+        </Button>
         {!disabled && (
           <Button
             type="button"
@@ -297,6 +329,7 @@ export function TerritoryEditor({
     setToolbar,
     onSave,
     honeycombView,
+    readyCount,
   ]);
 
   if (honeycombView) {

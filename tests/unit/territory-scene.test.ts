@@ -115,7 +115,7 @@ describe("territory scene", () => {
       expect(
         shapes.some((shape) => shape.label === "Параметр"),
         templateId,
-      ).toBe(false);
+      ).toBe(templateId.startsWith("spread-"));
       expect(
         shapes.some((shape) => shape.label === "?" || shape.label === "="),
         templateId,

@@ -29,6 +29,28 @@
   margin-bottom: 12px;
 }
 
+.readyMarks {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  max-width: 28rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.readyMarks li {
+  padding: 2px 8px 2px 7px;
+  background: var(--accent);
+  color: var(--accent-foreground);
+  box-shadow: inset 3px 0 0 0 var(--primary);
+  border-radius: calc(var(--radius) - 4px);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+}
+
 .mapScroll {
   min-height: 0;
   flex: 1;
