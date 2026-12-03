@@ -74,6 +74,18 @@ export function fillFor(payload: OkrugPayload, id: string): string {
   return bandFor(template, value)?.color ?? OKRUG_COLORS.empty;
 }
 
+const PAPER = "#FFFFFF";
+/** Обводка белой соты на белом слайде, иначе клетка пропадает. */
+const VISIBLE_EDGE = "#B4B4B4";
+
+/** Белая заливка на белом фоне не может иметь белую обводку. */
+export function visibleStroke(fill: string, stroke: string): string {
+  if (fill.toUpperCase() === PAPER && stroke.toUpperCase() === PAPER) {
+    return VISIBLE_EDGE;
+  }
+  return stroke;
+}
+
 function appearanceOf(payload: OkrugPayload, id: string) {
   const perSlide = payload.extras.appearances;
   if (perSlide) return perSlide[payload.templateId]?.[id];
@@ -86,7 +98,7 @@ export function paintOf(payload: OkrugPayload, id: string) {
   const fill = custom?.fill || fillFor(payload, id);
   return {
     fill,
-    stroke: custom?.stroke || "#FFFFFF",
+    stroke: custom?.stroke || visibleStroke(fill, "#FFFFFF"),
   };
 }
 
