@@ -1,10 +1,14 @@
 import JSZip from "jszip";
-import { payloadForOkrugSlide, readyOkrugSlides } from "@/domain/okrug/ready";
+import {
+  exportFolderName,
+  payloadForOkrugSlide,
+  readyOkrugSlides,
+  readySlideExportPath,
+} from "@/domain/okrug/ready";
 import {
   buildOkrugPdfBlob,
   buildOkrugPptx,
   buildOkrugSvg,
-  okrugExportFilename,
   okrugPngDimensions,
 } from "@/domain/okrug/scene/export";
 import type { OkrugPayload } from "@/domain/presets/schema";
@@ -14,6 +18,7 @@ import { svgToPngBlob } from "@/domain/shared/png";
 /** PNG, PDF и PowerPoint каждого заполненного слайда зарплаты, разброса и ОМС. */
 export async function buildReadySlidesZip(
   payload: OkrugPayload,
+  reportName: string,
 ): Promise<Blob | null> {
   const ready = readyOkrugSlides(payload);
   if (!ready.length) return null;
@@ -22,15 +27,23 @@ export async function buildReadySlidesZip(
   const dims = okrugPngDimensions();
   for (const template of ready) {
     const slide = payloadForOkrugSlide(payload, template);
-    const folder = zip.folder(`${template.slide}-${template.id}`);
-    if (!folder) continue;
-    const stem = okrugExportFilename(slide, "png").replace(/\.png$/, "");
-    folder.file(
-      `${stem}.png`,
-      await svgToPngBlob(buildOkrugSvg(slide), dims.width, dims.height),
-    );
-    folder.file(`${stem}.pdf`, buildOkrugPdfBlob(slide));
-    folder.file(`${stem}.pptx`, await buildOkrugPptx(slide, logo));
+    for (const ext of ["png", "pdf", "pptx"] as const) {
+      const path = readySlideExportPath(reportName, template, ext);
+      if (ext === "png") {
+        zip.file(
+          path,
+          await svgToPngBlob(buildOkrugSvg(slide), dims.width, dims.height),
+        );
+      } else if (ext === "pdf") {
+        zip.file(path, buildOkrugPdfBlob(slide));
+      } else {
+        zip.file(path, await buildOkrugPptx(slide, logo));
+      }
+    }
   }
   return zip.generateAsync({ type: "blob" });
+}
+
+export function readySlidesZipName(reportName: string): string {
+  return `${exportFolderName(reportName)}.zip`;
 }

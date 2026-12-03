@@ -48,6 +48,18 @@ export const okrugPayloadSchema = z.object({
     factSalary: z.string().max(40),
     numerator: z.string().max(300).optional(),
     denominator: z.string().max(300).optional(),
+    titles: z
+      .partialRecord(okrugTemplateIdSchema, z.string().max(240))
+      .optional(),
+    formulas: z
+      .partialRecord(
+        okrugTemplateIdSchema,
+        z.object({
+          numerator: z.string().max(300),
+          denominator: z.string().max(300),
+        }),
+      )
+      .optional(),
     appearance: z
       .record(
         z.string(),
@@ -60,6 +72,26 @@ export const okrugPayloadSchema = z.object({
     summary: slideSummarySchema.optional(),
     summaries: z
       .partialRecord(okrugTemplateIdSchema, slideSummarySchema)
+      .optional(),
+    /** Числа показателя отдельно для каждого слайда. Нет ключа — читаются общие records. */
+    slideValues: z
+      .partialRecord(
+        okrugTemplateIdSchema,
+        z.record(z.string(), z.number().min(0).max(1_000_000).nullable()),
+      )
+      .optional(),
+    /** Ручная заливка отдельно для каждого слайда. */
+    appearances: z
+      .partialRecord(
+        okrugTemplateIdSchema,
+        z.record(
+          z.string(),
+          z.object({
+            fill: hexColor.nullable(),
+            stroke: hexColor.nullable(),
+          }),
+        ),
+      )
       .optional(),
   }),
 });

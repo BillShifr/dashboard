@@ -113,6 +113,18 @@ export function slideChromeFlags(templateId: string): {
   return { formula: true, summary: true };
 }
 
+export function formulaOf(payload: OkrugPayload): {
+  numerator?: string;
+  denominator?: string;
+} {
+  return (
+    payload.extras.formulas?.[payload.templateId] ?? {
+      numerator: payload.extras.numerator,
+      denominator: payload.extras.denominator,
+    }
+  );
+}
+
 export function summaryFor(payload: OkrugPayload): SlideCell[][] {
   const keyed = payload.extras.summaries?.[payload.templateId];
   if (keyed?.length) return keyed;

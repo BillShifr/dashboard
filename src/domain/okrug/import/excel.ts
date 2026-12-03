@@ -1,4 +1,5 @@
 import ExcelJS from "exceljs";
+import { slideValuesFor } from "@/domain/okrug/bands";
 import { OKRUG_ORGS } from "@/domain/okrug/catalog";
 import {
   OKRUG_TEMPLATE_BY_ID,
@@ -162,18 +163,23 @@ export function mergeOkrugImport(
   payload: OkrugPayload,
   imported: OkrugImportResult,
 ): OkrugPayload {
-  const records = { ...payload.records };
+  const templateId = templateAfterImport(payload.templateId, imported.metric);
+  const values = slideValuesFor(payload, templateId);
   for (const org of OKRUG_ORGS) {
     if (!(org.id in imported.values)) continue;
-    records[org.id] = {
-      ...records[org.id],
-      [imported.metric]: imported.values[org.id] ?? null,
-    };
+    values[org.id] = imported.values[org.id] ?? null;
   }
-  const templateId = templateAfterImport(payload.templateId, imported.metric);
   const prev = OKRUG_TEMPLATE_BY_ID[payload.templateId];
   const next = OKRUG_TEMPLATE_BY_ID[templateId];
   const title =
     payload.title === prev.defaultTitle ? next.defaultTitle : payload.title;
-  return { ...payload, templateId, title, records };
+  return {
+    ...payload,
+    templateId,
+    title,
+    extras: {
+      ...payload.extras,
+      slideValues: { ...payload.extras.slideValues, [templateId]: values },
+    },
+  };
 }

@@ -3,7 +3,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ExportMenu } from "@/components/editor/ExportMenu";
 import { FilledSlideMarks } from "@/components/editor/FilledSlideMarks";
-import { buildReadySlidesZip } from "@/components/editor/incident-bundle";
+import {
+  buildReadySlidesZip,
+  readySlidesZipName,
+} from "@/components/editor/incident-bundle";
 import { ImportFileButton } from "@/components/editor/ImportFileButton";
 import { MapCanvas } from "@/components/editor/MapCanvas";
 import { OrgPaintFields } from "@/components/editor/OrgPaintFields";
@@ -40,6 +43,7 @@ type Props = {
   pending: boolean;
   status: string | null;
   version: number;
+  reportName?: string;
   /** Если true — родитель сам рисует сайдбар (Инцидент №8: 9 районов / соты / 63 БУ). */
   manageSections?: boolean;
   /** Инцидент №8: кнопки экспорта держит родитель, они не зависят от вида карты. */
@@ -65,6 +69,7 @@ export function OkrugEditor({
   pending,
   status,
   version,
+  reportName = "Инцидент №8",
   manageSections = true,
   ownToolbar = true,
   inspectorExtra,
@@ -164,12 +169,12 @@ export function OkrugEditor({
     setExportBusy(true);
     setNotice(null);
     try {
-      const archive = await buildReadySlidesZip(payload);
+      const archive = await buildReadySlidesZip(payload, reportName);
       if (!archive) {
         setNotice("Нет заполненных слайдов");
         return;
       }
-      downloadBlob(archive, "incident-8-slides.zip");
+      downloadBlob(archive, readySlidesZipName(reportName));
       setNotice(`Архив: ${readyOkrugSlides(payload).length} слайдов`);
     } catch {
       setNotice("Не удалось собрать архив");

@@ -20,6 +20,7 @@ import {
   MAP_FIT_SLOT_OPEN,
   MAP_FIT_SOURCE,
   resolveChrome,
+  formulaOf,
   slideChromeFlags,
   summaryFor,
 } from "@/domain/okrug/slide-chrome";
@@ -526,8 +527,8 @@ export function scene(
       ...drawSlideChrome(
         resolveChrome({
           title: state.okrug.title || template.defaultTitle,
-          numerator: state.okrug.extras.numerator,
-          denominator: state.okrug.extras.denominator,
+          numerator: formulaOf(state.okrug).numerator,
+          denominator: formulaOf(state.okrug).denominator,
           summary: summaryFor(state.okrug),
         }),
         {

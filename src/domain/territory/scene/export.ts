@@ -1,6 +1,7 @@
 import { templateOf } from "@/domain/okrug/bands";
 import { OKRUG_SLIDE_SIZE } from "@/domain/okrug/catalog";
 import {
+  formulaOf,
   resolveChrome,
   slideChromeFlags,
   summaryFor,
@@ -40,8 +41,8 @@ export async function buildTerritoryPptx(
     okrug && flags
       ? resolveChrome({
           title: okrug.title || templateOf(okrug).defaultTitle,
-          numerator: okrug.extras.numerator,
-          denominator: okrug.extras.denominator,
+          numerator: formulaOf(okrug).numerator,
+          denominator: formulaOf(okrug).denominator,
           summary: summaryFor(okrug),
         })
       : null;

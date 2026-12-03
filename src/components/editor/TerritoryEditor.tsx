@@ -3,7 +3,10 @@
 import { useCallback, useLayoutEffect, useMemo, useState } from "react";
 import { ExportMenu } from "@/components/editor/ExportMenu";
 import { FilledSlideMarks } from "@/components/editor/FilledSlideMarks";
-import { buildReadySlidesZip } from "@/components/editor/incident-bundle";
+import {
+  buildReadySlidesZip,
+  readySlidesZipName,
+} from "@/components/editor/incident-bundle";
 import { ImportFileButton } from "@/components/editor/ImportFileButton";
 import { MapCanvas } from "@/components/editor/MapCanvas";
 import { ZoomControl } from "@/components/editor/ZoomControl";
@@ -58,6 +61,7 @@ type Props = {
   pending: boolean;
   status: string | null;
   version: number;
+  reportName?: string;
 };
 
 export function TerritoryEditor({
@@ -70,6 +74,7 @@ export function TerritoryEditor({
   pending,
   status,
   version,
+  reportName = "Инцидент №8",
 }: Props) {
   const [selected, setSelected] = useState(0);
   const [selectedOrg, setSelectedOrg] = useState(OKRUG_ORGS[0]!.id);
@@ -132,12 +137,12 @@ export function TerritoryEditor({
     setExportBusy(true);
     setNotice(null);
     try {
-      const archive = await buildReadySlidesZip(honeycomb);
+      const archive = await buildReadySlidesZip(honeycomb, reportName);
       if (!archive) {
         setNotice("Нет заполненных слайдов");
         return;
       }
-      downloadBlob(archive, "incident-8-slides.zip");
+      downloadBlob(archive, readySlidesZipName(reportName));
       setNotice(`Архив: ${readyOkrugSlides(honeycomb).length} слайдов`);
     } catch {
       setNotice("Не удалось собрать архив");
@@ -341,6 +346,7 @@ export function TerritoryEditor({
         pending={pending}
         status={notice ?? status}
         version={version}
+        reportName={reportName}
         manageSections={false}
         ownToolbar={false}
         inspectorExtra={
