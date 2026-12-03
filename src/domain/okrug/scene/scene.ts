@@ -28,7 +28,7 @@ import type { Shape } from "@/domain/shared/types";
 const OKRUG_MAP_LAYOUT_SLIDE: OkrugSlideNo = 1;
 
 /** Под формулой и над полосой легенды. 1,5× макета шире слайда, поэтому масштаб упирается в этот прямоугольник. */
-const HONEYCOMB_SLOT = { x: 12, y: 108, w: 936, h: 370 } as const;
+const HONEYCOMB_SLOT = { x: 12, y: 128, w: 936, h: 350 } as const;
 
 function honeycombFit() {
   const boxes = OKRUG_ORGS.map((org) => orgHex(org.id, OKRUG_MAP_LAYOUT_SLIDE));

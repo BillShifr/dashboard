@@ -7,7 +7,6 @@ import {
   SLIDE_LOGO,
   extrasWithSummary,
   slideChromeFlags,
-  spreadHeaderPlacements,
   summaryFor,
   summaryPlacements,
   wrapSlideText,
@@ -34,11 +33,7 @@ export function SlideChromeFields({
 }) {
   const flags = slideChromeFlags(payload.templateId);
   const summary = summaryFor(payload);
-  const placements = flags.summary
-    ? summaryPlacements(summary)
-    : flags.spreadHeader
-      ? spreadHeaderPlacements(summary)
-      : [];
+  const placements = flags.summary ? summaryPlacements(summary) : [];
 
   function patchExtras(partial: Partial<OkrugPayload["extras"]>) {
     onChange({ ...payload, extras: { ...payload.extras, ...partial } });
@@ -161,8 +156,7 @@ export function SlideCellTools({
   onChange,
   picked,
 }: Props & { picked: { row: number; col: number } | null }) {
-  const flags = slideChromeFlags(payload.templateId);
-  if (!flags.summary && !flags.spreadHeader) return null;
+  if (!slideChromeFlags(payload.templateId).summary) return null;
   const summary = summaryFor(payload);
   const active = picked ? summary[picked.row]?.[picked.col] : undefined;
   if (!picked || !active) return null;

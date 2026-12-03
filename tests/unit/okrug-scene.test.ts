@@ -194,43 +194,40 @@ describe("okrug scene", () => {
     ).toBe(true);
   });
 
-  it("puts editable percent rows at the top of a spread slide", () => {
-    const { shapes } = okrugScene(defaultOkrugPayload("spread-doctors"));
-    const percent = shapes.find((shape) => shape.label === "204,8%");
-    expect(percent).toBeDefined();
-    expect(percent!.bbox![1]!).toBeLessThan(120);
-    expect(
-      shapes.some(
-        (shape) => shape.fill === PERCENT_OVER_FILL && shape.role === "summary",
-      ),
-    ).toBe(true);
-    expect(shapes.some((shape) => shape.label?.startsWith("Топ МО"))).toBe(
-      false,
-    );
+  it("uses the salary-doctors frame on spread and OMS", () => {
+    const canon = okrugScene(defaultOkrugPayload("salary-doctors"));
+    const canonHex = canon.shapes.find(
+      (shape) => shape.facility === "810001" && !shape.label,
+    )!.d;
+    const canonLine = canon.shapes.find(
+      (shape) => shape.role === "formula-line",
+    )!.d;
+    for (const id of ["spread-doctors", "oms-residuals"] as const) {
+      const { shapes } = okrugScene(defaultOkrugPayload(id));
+      expect(
+        shapes.find((shape) => shape.facility === "810001" && !shape.label)?.d,
+        id,
+      ).toBe(canonHex);
+      expect(shapes.find((shape) => shape.role === "formula-line")?.d, id).toBe(
+        canonLine,
+      );
+      expect(
+        shapes.some((shape) => shape.label === "Параметр"),
+        id,
+      ).toBe(true);
+      expect(
+        shapes.some((shape) => shape.label === DEFAULT_NUMERATOR),
+        id,
+      ).toBe(true);
+    }
   });
 
-  it("hides formula and summary on spread and OMS slides", () => {
-    for (const id of [
-      "spread-doctors",
-      "spread-mid",
-      "spread-junior",
-      "oms-residuals",
-    ] as const) {
-      const exported = okrugScene(defaultOkrugPayload(id));
-      const live = okrugScene(defaultOkrugPayload(id), null, {
-        interactive: true,
-      });
-      for (const { shapes } of [exported, live]) {
-        expect(
-          shapes.some((shape) => shape.label === DEFAULT_NUMERATOR),
-          id,
-        ).toBe(false);
-        expect(
-          shapes.some((shape) => shape.label === "?" || shape.label === "="),
-          id,
-        ).toBe(false);
-      }
-    }
+  it("keeps the top honeycomb below the fraction line", () => {
+    const { shapes } = okrugScene(defaultOkrugPayload("salary-doctors"));
+    const boxes = pathBoxes(
+      shapes.filter((shape) => shape.facility && !shape.label).map((s) => s.d),
+    );
+    expect(boxes.minY).toBeGreaterThan(120);
   });
 
   it("keeps formula and summary on every salary slide and never prints ?", () => {

@@ -111,11 +111,11 @@ describe("territory scene", () => {
             "средняя фактическая ЗП по категории за 9 месяцев 2026 года",
         ),
         templateId,
-      ).toBe(false);
+      ).toBe(true);
       expect(
         shapes.some((shape) => shape.label === "Параметр"),
         templateId,
-      ).toBe(templateId.startsWith("spread-"));
+      ).toBe(true);
       expect(
         shapes.some((shape) => shape.label === "?" || shape.label === "="),
         templateId,
