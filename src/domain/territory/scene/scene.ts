@@ -13,6 +13,7 @@ import {
   metricValue,
   paintOf,
   templateOf,
+  visibleStroke,
 } from "@/domain/okrug/bands";
 import {
   drawSlideChrome,
@@ -162,7 +163,7 @@ function okrugLegend(state: TerritoryPayload, y = 318): Shape[] {
     out.push({
       d: polygonPath(hexPoints(x + 7, cy, 6) as [number, number][]),
       fill: entry.band.color,
-      stroke: "#FFFFFF",
+      stroke: visibleStroke(entry.band.color, "#FFFFFF"),
       width: 0.6,
     });
     out.push(

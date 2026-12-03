@@ -5,7 +5,12 @@ import {
   orgHex,
   type OkrugSlideNo,
 } from "@/domain/okrug/catalog";
-import { legendCounts, paintOf, templateOf } from "@/domain/okrug/bands";
+import {
+  legendCounts,
+  paintOf,
+  templateOf,
+  visibleStroke,
+} from "@/domain/okrug/bands";
 import type { OkrugPayload } from "@/domain/presets/schema";
 import { contrast } from "@/domain/shared/color";
 import {
@@ -20,9 +25,10 @@ import {
   formulaOf,
   resolveChrome,
   slideChromeFlags,
+  SUMMARY_BOX,
   summaryFor,
 } from "@/domain/okrug/slide-chrome";
-import { textShape } from "@/domain/shared/text";
+import { glyphAdvanceWidth, textShape } from "@/domain/shared/text";
 import type { Shape } from "@/domain/shared/types";
 
 /** Единая геометрия сот региона — как на слайде 1; легенда остаётся по номеру слайда. */
@@ -30,6 +36,62 @@ const OKRUG_MAP_LAYOUT_SLIDE: OkrugSlideNo = 1;
 
 /** Под формулой и над полосой легенды. 1,5× макета шире слайда, поэтому масштаб упирается в этот прямоугольник. */
 const HONEYCOMB_SLOT = { x: 12, y: 128, w: 936, h: 350 } as const;
+
+const LEGEND_LEFT = 16;
+const LEGEND_SWATCH = 20;
+const LEGEND_PITCH = 132;
+const LEGEND_FONT = 7.2;
+const LEGEND_PAD = 4;
+/** Правее этого края легенда заезжает на сводку. */
+const LEGEND_RIGHT = SUMMARY_BOX.x - 6;
+
+function legendUnit(label: string): number {
+  return glyphAdvanceWidth(label) / 1000;
+}
+
+/** Один шаг, пока подписи помещаются левее сводки. Иначе один меньший кегль на весь ряд. */
+function legendAnchors(
+  labels: readonly string[],
+): { x: number; size: number; maxWidth: number }[] {
+  const drawn = (label: string) =>
+    Math.min(100, legendUnit(label) * LEGEND_FONT);
+  const pitchFits = labels.every(
+    (label, index) =>
+      LEGEND_LEFT +
+        index * LEGEND_PITCH +
+        LEGEND_SWATCH +
+        LEGEND_PAD +
+        drawn(label) <=
+      LEGEND_RIGHT,
+  );
+  if (pitchFits) {
+    return labels.map((_, index) => ({
+      x: LEGEND_LEFT + index * LEGEND_PITCH,
+      size: LEGEND_FONT,
+      maxWidth: 100,
+    }));
+  }
+
+  const minGap = 8;
+  const count = Math.max(labels.length, 1);
+  const available = LEGEND_RIGHT - LEGEND_LEFT;
+  const chrome =
+    count * (LEGEND_SWATCH + LEGEND_PAD) + Math.max(count - 1, 0) * minGap;
+  const share = Math.max((available - chrome) / count, 12);
+  const widest = Math.max(...labels.map(legendUnit), 0.01);
+  const size = Math.min(LEGEND_FONT, share / widest);
+  let cursor = LEGEND_LEFT;
+  return labels.map((label, index) => {
+    const maxWidth = Math.max(legendUnit(label) * size, 1);
+    const anchor = { x: cursor, size, maxWidth };
+    cursor +=
+      LEGEND_SWATCH +
+      LEGEND_PAD +
+      maxWidth +
+      (index < labels.length - 1 ? minGap : 0);
+    return anchor;
+  });
+}
 
 function honeycombFit() {
   const boxes = OKRUG_ORGS.map((org) => orgHex(org.id, OKRUG_MAP_LAYOUT_SLIDE));
@@ -127,26 +189,31 @@ export function okrugScene(
 
   const legend = legendCounts(payload);
   const slots = OKRUG_LEGEND_EMU[legendSlide];
-  const swatch = 20;
-  const pitch = 132;
+  const labels = slots.map((_, index) => legend[index]?.band.label ?? "");
+  const anchors = legendAnchors(labels);
   const legendY = HONEYCOMB_SLOT.y + HONEYCOMB_SLOT.h + 6;
   slots.forEach((slot, index) => {
     const entry = legend[index];
     const fill = entry?.band.color ?? slot.color;
     const count = entry?.count ?? 0;
-    const label = entry?.band.label ?? "";
-    const x = 16 + index * pitch;
+    const label = labels[index] ?? "";
+    const anchor = anchors[index] ?? {
+      x: LEGEND_LEFT,
+      size: LEGEND_FONT,
+      maxWidth: 100,
+    };
+    const x = anchor.x;
     const y = legendY;
     shapes.push({
       ...pptHex(
         officeHexagonFromEmu(
           x * EMU_PER_PT,
           y * EMU_PER_PT,
-          swatch * EMU_PER_PT,
-          swatch * EMU_PER_PT,
+          LEGEND_SWATCH * EMU_PER_PT,
+          LEGEND_SWATCH * EMU_PER_PT,
         ),
         fill,
-        "#FFFFFF",
+        visibleStroke(fill, "#FFFFFF"),
         0.75,
       ),
       role: "legend",
@@ -154,20 +221,20 @@ export function okrugScene(
     shapes.push(
       textShape(
         String(count),
-        x + swatch / 2,
-        y + swatch / 2 + 1.2,
+        x + LEGEND_SWATCH / 2,
+        y + LEGEND_SWATCH / 2 + 1.2,
         8,
-        swatch * 0.7,
+        LEGEND_SWATCH * 0.7,
         contrast(fill),
       ),
     );
     shapes.push(
       textShape(
         label,
-        x + swatch + 4,
-        y + swatch / 2 + 1.2,
-        7.2,
-        100,
+        x + LEGEND_SWATCH + LEGEND_PAD,
+        y + LEGEND_SWATCH / 2 + 1.2,
+        anchor.size,
+        anchor.maxWidth,
         "#1F2F26",
         "left",
       ),

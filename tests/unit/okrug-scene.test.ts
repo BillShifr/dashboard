@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { orgHex } from "@/domain/okrug/catalog";
 import { legendCounts } from "@/domain/okrug/bands";
 import { okrugScene } from "@/domain/okrug/scene/scene";
-import { OKRUG_TEMPLATES } from "@/domain/okrug/templates";
+import { OKRUG_COLORS, OKRUG_TEMPLATES } from "@/domain/okrug/templates";
 import { defaultOkrugPayload } from "@/domain/presets/defaults";
 import {
   DEFAULT_NUMERATOR,
@@ -275,6 +275,69 @@ describe("okrug scene", () => {
         expect(caption!.bbox![1]!).toBeLessThan(SLIDE_GREEN_Y);
         expect(caption!.bbox![0]!).toBeGreaterThan(20);
       });
+    }
+  });
+
+  it("paints an empty honeycomb gray on every slide", () => {
+    for (const template of OKRUG_TEMPLATES) {
+      const hex = okrugScene(defaultOkrugPayload(template.id)).shapes.find(
+        (shape) => shape.facility === "810001" && !shape.label,
+      );
+      expect(hex?.fill, template.id).toBe(OKRUG_COLORS.empty);
+    }
+  });
+
+  it("keeps a white band visible on every slide that uses one", () => {
+    for (const id of [
+      "salary-junior",
+      "spread-junior",
+      "oms-residuals",
+    ] as const) {
+      const payload = defaultOkrugPayload(id);
+      payload.extras = {
+        ...payload.extras,
+        slideValues: { [id]: { "810001": 0 } },
+      };
+      const hex = okrugScene(payload).shapes.find(
+        (shape) => shape.facility === "810001" && !shape.label,
+      );
+      expect(hex?.fill?.toUpperCase(), id).toBe(OKRUG_COLORS.white);
+      expect(hex?.stroke?.toUpperCase(), id).not.toBe(OKRUG_COLORS.white);
+    }
+  });
+
+  it("keeps every legend clear of the summary table", () => {
+    for (const template of OKRUG_TEMPLATES) {
+      const { shapes } = okrugScene(defaultOkrugPayload(template.id));
+      const legend = legendCounts(defaultOkrugPayload(template.id));
+      for (const entry of legend) {
+        const captions = shapes.filter(
+          (shape) => shape.label === entry.band.label,
+        );
+        expect(captions.length, template.id).toBeGreaterThan(0);
+        for (const caption of captions) {
+          const [x0, y0, x1, y1] = caption.bbox!;
+          expect(x1, `${template.id} ${entry.band.label}`).toBeLessThanOrEqual(
+            SUMMARY_BOX.x - 2,
+          );
+          expect(y1, template.id).toBeLessThan(SLIDE_GREEN_Y);
+          const hits =
+            x1 > SUMMARY_BOX.x &&
+            x0 < SUMMARY_BOX.x + SUMMARY_BOX.w &&
+            y1 > SUMMARY_BOX.y &&
+            y0 < SUMMARY_BOX.y + SUMMARY_BOX.h;
+          expect(hits, `${template.id} ${entry.band.label}`).toBe(false);
+        }
+      }
+      for (const swatch of shapes.filter((shape) => shape.role === "legend")) {
+        const bounds = pathBoxes([swatch.d]);
+        expect(bounds.maxX, template.id).toBeLessThanOrEqual(SUMMARY_BOX.x - 2);
+        if (swatch.fill?.toUpperCase() === OKRUG_COLORS.white) {
+          expect(swatch.stroke?.toUpperCase(), template.id).not.toBe(
+            OKRUG_COLORS.white,
+          );
+        }
+      }
     }
   });
 });

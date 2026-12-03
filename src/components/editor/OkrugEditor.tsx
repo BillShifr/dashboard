@@ -3,10 +3,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ExportMenu } from "@/components/editor/ExportMenu";
 import { FilledSlideMarks } from "@/components/editor/FilledSlideMarks";
-import {
-  buildReadySlidesZip,
-  readySlidesZipName,
-} from "@/components/editor/incident-bundle";
+import { saveReadySlidesFolder } from "@/components/editor/incident-bundle";
 import { ImportFileButton } from "@/components/editor/ImportFileButton";
 import { MapCanvas } from "@/components/editor/MapCanvas";
 import { OrgPaintFields } from "@/components/editor/OrgPaintFields";
@@ -169,15 +166,17 @@ export function OkrugEditor({
     setExportBusy(true);
     setNotice(null);
     try {
-      const archive = await buildReadySlidesZip(payload, reportName);
-      if (!archive) {
+      const saved = await saveReadySlidesFolder(payload, reportName);
+      if (saved === null) return;
+      if (!saved) {
         setNotice("Нет заполненных слайдов");
         return;
       }
-      downloadBlob(archive, readySlidesZipName(reportName));
-      setNotice(`Архив: ${readyOkrugSlides(payload).length} слайдов`);
-    } catch {
-      setNotice("Не удалось собрать архив");
+      setNotice(`Папка: ${saved} слайдов`);
+    } catch (error) {
+      setNotice(
+        error instanceof Error ? error.message : "Не удалось записать папку",
+      );
     } finally {
       setExportBusy(false);
     }

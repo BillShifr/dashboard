@@ -3,10 +3,7 @@
 import { useCallback, useLayoutEffect, useMemo, useState } from "react";
 import { ExportMenu } from "@/components/editor/ExportMenu";
 import { FilledSlideMarks } from "@/components/editor/FilledSlideMarks";
-import {
-  buildReadySlidesZip,
-  readySlidesZipName,
-} from "@/components/editor/incident-bundle";
+import { saveReadySlidesFolder } from "@/components/editor/incident-bundle";
 import { ImportFileButton } from "@/components/editor/ImportFileButton";
 import { MapCanvas } from "@/components/editor/MapCanvas";
 import { ZoomControl } from "@/components/editor/ZoomControl";
@@ -137,15 +134,17 @@ export function TerritoryEditor({
     setExportBusy(true);
     setNotice(null);
     try {
-      const archive = await buildReadySlidesZip(honeycomb, reportName);
-      if (!archive) {
+      const saved = await saveReadySlidesFolder(honeycomb, reportName);
+      if (saved === null) return;
+      if (!saved) {
         setNotice("Нет заполненных слайдов");
         return;
       }
-      downloadBlob(archive, readySlidesZipName(reportName));
-      setNotice(`Архив: ${readyOkrugSlides(honeycomb).length} слайдов`);
-    } catch {
-      setNotice("Не удалось собрать архив");
+      setNotice(`Папка: ${saved} слайдов`);
+    } catch (error) {
+      setNotice(
+        error instanceof Error ? error.message : "Не удалось записать папку",
+      );
     } finally {
       setExportBusy(false);
     }
